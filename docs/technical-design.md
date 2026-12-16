@@ -302,8 +302,8 @@ static func apply_card(state: Dictionary, card: Dictionary) -> Dictionary:
 ### 5.5 전투 상태 흐름 (battle.gd)
 
 ```
-[층 시작] RunState에서 덱·하트·층 로드 → EnemyDB 사이클 준비 → 덱 셔플 → 첫 손패 5장
-플레이어 턴 시작: shield=(0/1), energy=3, multiplier=1, draw 5 (첫 턴은 이미 뽑음)
+[층 시작] RunState에서 덱·하트·층 로드 → EnemyDB 사이클 준비 → 덱 셔플 → 첫 손패 6장
+플레이어 턴 시작: shield=(0/1), energy=3, multiplier=1, draw 6 (첫 턴은 이미 뽑음)
   → 적 의도 = cycle_intent + absorbed; absorbed=(0/1)
   → 입력 대기 (카드 사용 / 턴 종료 / 힌트 / 일시정지)
   → 카드 사용: BattleRules.apply_card → 비용 차감·방패 갱신·드로우 → LabelUp/Spark/Juice
@@ -416,7 +416,7 @@ func punch_small() -> void: ...
 - `test_battle_rules.gd`: resolve_defense(perfect/over/under와 diff·absorb), apply_card(방패 누적·비용 부족·오라 덮어쓰기·1/6 0비용·draw), 5/4=1/2+1/2+1/4 같은 조합.
 - `test_hint_solver.gd`: 정확 조합 존재(5/6→1/2+1/3), 오라 포함(1과 1/4→지팡이+1/2+1/4), 최소 초과(3/4 손패에 1/2·1/4 없음), 방어 불가, 마력 초과 조합 제외.
 - `test_run_flow.gd`: 보상 3장 중복 없음·시드 재현, 하트/균형/페이즈 전환(보스 균형 2에서 각성·2페 의도 시작), 별 계산, 흡수 다음 턴 합산, 방어 실패 시 흡수 초기화.
-- `test_balance_sim.gd`: 시작 덱에서 무작위 5장 손패 10,000회 → 의도별 정확 조합 존재율·과잉 방어 가능율·평균 필요 마력. 목표: 정확 조합 존재율 55% 이상(카드 보상 포함 시 더 높게). 부족하면 카드 구성·보상 풀 조정.
+- `test_balance_sim.gd`: 시작 덱에서 무작위 손패(Phase 2 조정 후 6장) 10,000회 → 의도별 정확 조합 존재율·과잉 방어 가능율·평균 필요 마력. 목표: 정확 조합 존재율 55% 이상(카드 보상 포함 시 더 높게). 5장 기준 4/3 의도가 39%로 낮아 6장 드로우로 조정함([balance-sim.md](balance-sim.md)).
 - `test_save_game.gd`: 라운드트립, 손상 JSON 복구, 도감 발견 저장.
 - 실행 예:
   ```bash
@@ -433,7 +433,7 @@ func punch_small() -> void: ...
 | Deckbuilder Kit 실제 구조(다운로드 전) — Inventory Kit 의존, int 수치 고정 여부, 커스텀 효과 시그널 | Phase 1에서 설치·해부 노트(`docs/deckbuilder-anatomy.md`) 작성. 맞지 않으면 경로 B(자체 전투 UI + Card Paths)로 전환. 어느 쪽이든 `BattleRules` 순수 함수는 공통 |
 | Card Paths(3.9KB)와 Deckbuilder Kit 손패 UI 중복 | 손패 UI는 한쪽만 사용. Card Paths는 보상·도감 부채꼴 등 연출용으로만 써도 됨 |
 | Saltmire Juice의 정확한 함수 인자 | 설치 후 `addons/saltmire_juice/`의 `func` 목록·README 확인 후 `feel.gd`에 래핑 |
-| "정확 조합이 손에 없는" 운 나쁜 턴 | 손패 5장·덱 10장, 힌트가 최소 초과 안내, 하트 5·과잉 방어로 버티기, 보상으로 덱 보강, 시뮬레이션 테스트로 존재율 확인 |
+| "정확 조합이 손에 없는" 운 나쁜 턴 | 손패 6장·덱 10장, 힌트가 최소 초과 안내, 하트 5·과잉 방어로 버티기, 보상으로 덱 보강, 시뮬레이션 테스트로 존재율 확인 |
 | 흡수 규칙이 어렵게 느껴질 수 있음 | 판정 순간 `초과 1/4 → 다음 공격에 흡수`와 다음 의도에 `기본 3/4 + 흡수 1/4`를 함께 표시. 첫 발생 시 소담이 한 줄 설명. 플레이테스트에서 이해도 확인 |
 | 과도한 텍스트·숫자 과부하 | 카드·의도·방패는 큰 분수 숫자 중심, 설명은 소담 대사 1줄·힌트로 제한. 분수 합 도감은 등식만 |
 | 한글 글꼴 용량 | `tools/build_web.py`에서 Noto Sans KR 서브셋(선행 프로젝트 9.9MB→143KB) |

@@ -1,7 +1,7 @@
 # 분수 마법 카드 배틀: 균형의 탑 (Fractional Spire)
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
-> **현재 상태 (2026-12-17):** **Phase 0~1 완료** — Godot 4.8 Compatibility 프로젝트, `Frac` 분수 연산 라이브러리(테스트 53개), Deckbuilder Kit 해부 노트와 채택 경로 B 결정, `cards.json`·`enemies.json`·`tower.json` 콘텐츠 데이터와 로더(`CardDB`·`EnemyDB`·`TowerDB`, 테스트 110개) 완료. 구현 진행 중(Phase 2부터 이어서).
+> **현재 상태 (2026-12-17):** **Phase 0~2 완료** — 프로젝트 초기화, `Frac` 분수 연산(테스트 53개), Deckbuilder Kit 해부·경로 B 결정, 콘텐츠 데이터 로더(111개), `BattleRules` 판정·카드·보상·힌트 탐색(95+76개), 몬테카를로 밸런스 시뮬레이션(29개, `docs/balance-sim.md` — 드로우 6장으로 조정), **그레이박스 전투 화면**(`scenes/battle.tscn`, 1층 실제 입력 클리어·패배·재시작 확인). 구현 진행 중(Phase 3부터 이어서).
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
 ---
@@ -52,9 +52,19 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 # 3) 분수 연산 라이브러리 headless 테스트 (passed=53 failed=0, 종료 코드 0)
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_frac_ops.gd
 
-# 4) 콘텐츠 데이터 로더 테스트 (passed=110 failed=0, 종료 코드 0)
+# 4) 콘텐츠 데이터 로더 테스트 (passed=111 failed=0, 종료 코드 0)
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_content_db.gd
+
+# 5) 전투 규칙 · 힌트 탐색 · 밸런스 시뮬레이션 테스트 (모두 통과)
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_battle_rules.gd
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_hint_solver.gd
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_balance_sim.gd
+
+# 6) 전체 테스트 한 번에 실행
+bash tests/run_all.sh
 ```
+
+- 그레이박스 전투 조작(Phase 2): `1~9` 카드 사용, `E` 턴 종료, `H` 힌트, `R` 다시 시작. 마우스로 카드·버튼 클릭.
 
 - 참고: `addons/deckbuilder_kit/`·`addons/inventory_kit/`은 해부·참고용으로만 두고 게임 코드와 웹 빌드에는 사용하지 않습니다(경로 B — [docs/deckbuilder-anatomy.md](docs/deckbuilder-anatomy.md) §9).
 
@@ -122,7 +132,7 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 ## 핵심 규칙 요약 (구현 기준)
 
 - **분수 연산:** 모든 수는 `(분자, 분모)` 정수. 비교는 교차곱, 합은 통분 후 약분. 부동소수 금지
-- **턴:** 마력 3, 카드 5장 뽑기(손패 최대 10), 방패 0에서 시작. 카드 사용 → `턴 종료(E)`
+- **턴:** 마력 3, 카드 6장 뽑기(손패 최대 10), 방패 0에서 시작. 카드 사용 → `턴 종료(E)` (Phase 2 밸런스 시뮬레이션 결과에 따라 5장 → 6장으로 조정 — [docs/balance-sim.md](docs/balance-sim.md))
 - **판정:**
   - `방패 == 공격` → **완벽 방어**: 적 균형 −1, 흡수 0 (`완벽 방어! 5/6 = 1/2 + 1/3`)
   - `방패 > 공격` → **과잉 방어**: 초과분을 적이 흡수해 **다음 공격에 합산**

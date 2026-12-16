@@ -1,5 +1,21 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.4.0 — 2026-12-17 (Phase 2: 전투 규칙 + 그레이박스)
+
+### 추가
+- `scripts/battle_rules.gd` (`BattleRules`): `resolve_defense`, `apply_card`, `next_intent`, `stars_for`, `build_formula`, `build_sum_key`, `draw_reward_cards`, `find_exact_subsets`, `combo_energy`
+- `scripts/battle.gd`, `scripts/card_view.gd` (`CardView`), `scripts/enemy_view.gd` (`EnemyView`), `scenes/battle.tscn`: 그레이박스 전투 화면(손패·마력·방패 합계·의도 말풍선·균형 아이콘·수정 심장·전투 기록·턴 종료·힌트·다시 시작·승패 오버레이)
+- `tests/test_battle_rules.gd`(95개), `tests/test_hint_solver.gd`(76개), `tests/test_balance_sim.gd`(29개), `tests/run_all.sh`
+- `docs/balance-sim.md`: 밸런스 시뮬레이션 방법·5장/6장 결과 표·대표 보상 조합 결과
+
+### 변경 (밸런스 조정)
+- 턴 시작 드로우 **5장 → 6장** (`data/tower.json` `draw_per_turn`, 1층 고정 첫 손패 6장 `s_half, s_half, s_quarter, s_third, s_sixth, s_focus`). 손패 최대 10장·마력 3·시작 덱·카드 값·비용·적 의도는 유지
+- 관련 설계 문서(learning-loop-contract, level-plan, technical-design, design-brief, README, implementation-plan)의 손패 수치를 6장으로 갱신
+
+### 검증
+- `bash tests/run_all.sh` → 5개 스위트 364개 통과, 종료 코드 0
+- godot-ai MCP로 실행한 그레이박스에서 실제 키 입력으로 1층 클리어(완벽 방어 2회, 턴 2, 하트 5), 과잉 방어 흡수 합산, 방어 실패 5회 패배, `R` 재시작 확인
+
 ## v0.3.0 — 2026-12-17 (Phase 1: Deckbuilder Kit 해부 + 콘텐츠 데이터)
 
 ### 추가

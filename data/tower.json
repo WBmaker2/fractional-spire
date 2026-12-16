@@ -5,7 +5,7 @@
   "starting_hearts": 5,
   "max_hearts": 5,
   "energy_per_turn": 3,
-  "draw_per_turn": 5,
+  "draw_per_turn": 6,
   "hand_limit": 10,
   "heal_after_floor": 1,
   "hint_idle_seconds": 10.0,
@@ -17,7 +17,7 @@
       "enemy": "slime",
       "name": "1층 · 분수 슬라임",
       "rule": "공격과 똑같은 합의 방패를 만들면 완벽 방어!",
-      "first_hand": ["s_half", "s_quarter", "s_third", "s_sixth", "s_focus"],
+      "first_hand": ["s_half", "s_half", "s_quarter", "s_third", "s_sixth", "s_focus"],
       "reward": true,
       "reward_weights_key": "floor1"
     },

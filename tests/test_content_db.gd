@@ -129,7 +129,7 @@ func _test_real_tower() -> void:
 	check(tower.floor_count() == 3, "층 3개")
 	check(tower.default_seed() == 20261217, "기본 시드 20261217")
 	check(tower.starting_hearts() == 5 and tower.max_hearts() == 5, "하트 5 / 최대 5")
-	check(tower.energy_per_turn() == 3 and tower.draw_per_turn() == 5 and tower.hand_limit() == 10, "마력 3 · 드로우 5 · 손패 10")
+	check(tower.energy_per_turn() == 3 and tower.draw_per_turn() == 6 and tower.hand_limit() == 10, "마력 3 · 드로우 6 · 손패 10")
 	check(tower.heal_after_floor() == 1 and tower.reward_count() == 3, "층 치유 1 · 보상 3장")
 	check(is_equal_approx(tower.hint_idle_seconds(), 10.0), "힌트 idle 10초")
 	var stars := tower.stars()
@@ -141,7 +141,8 @@ func _test_real_tower() -> void:
 	var f3 := tower.floor_def(3)
 	check(str(f3.get("enemy", "")) == "warden" and not bool(f3.get("reward", true)), "3층 = 탑지기, 보상 없음(결과)")
 	var hand := tower.first_hand(1)
-	check(hand == ["s_half", "s_quarter", "s_third", "s_sixth", "s_focus"], "1층 첫 손패 고정 5장")
+	check(hand == ["s_half", "s_half", "s_quarter", "s_third", "s_sixth", "s_focus"], "1층 첫 손패 고정 6장")
+	check(hand.size() == tower.draw_per_turn(), "고정 첫 손패 장수 = 턴 시작 드로우 장수")
 	var cards := CardDB.load_from_file()
 	var all_exist := true
 	for id in hand:
