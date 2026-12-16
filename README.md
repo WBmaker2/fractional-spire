@@ -1,0 +1,134 @@
+# 분수 마법 카드 배틀: 균형의 탑 (Fractional Spire)
+
+> 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
+> **현재 상태 (2026-12-17):** 설계·구현 계획 문서 완료. **게임 구현은 아직 시작하지 않음** — 새 세션에서 Phase 0부터 단계별로 진행합니다.
+> **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
+
+---
+
+## 한 줄 소개
+
+견습 마법사 **소담**이 되어, 적 수호자가 예고한 공격 분수(예: `5/6`, `1과 1/4`)를 보고 손에 든 분수 카드를 통분해 더해 **정확히 같은 합의 방패**를 만듭니다. 정확히 같으면 **완벽 방어**로 적의 균형이 1칸 무너지고, 넘치면 **초과분을 적이 흡수해 다음 공격에 더하며**, 모자라면 수정 심장(하트)을 하나 잃습니다.
+
+- **장르:** 덱빌딩 로그라이크 — *Slay the Spire*(적 의도·턴당 마력 3·뽑기/버리기/소진 더미·3장 중 1장 카드 보상) × *Balatro*(곡선 손패·카드 손맛)
+- **교과:** 초5~중1 수학 — 분모가 다른 분수의 덧셈·뺄셈(통분), 등치분수, 대분수·가분수 (분수 젬 마스터의 다음 단계)
+- **분량:** 3개 층(분수 슬라임 → 결정 골렘 → 보스 탑지기 2페이즈) · 한 판 5~8분
+- **기기:** PC 웹(마우스·키보드) + 태블릿 가로(터치)
+- **기반 에셋:** **Deckbuilder Kit**(+Inventory Kit) · **Card Paths** · Saltmire Spark·Juice · GodotX Label Up · PulseLite UI Sounds · Universal Transition Shader · Settings Menu Lite · Dialogue Manager 등
+
+---
+
+## 새 세션에서 시작하는 방법
+
+1. 새 프로젝트 세션을 이 폴더(`/Volumes/ External Drive 256G/Dev2/opencode/fractional-spire`)에서 엽니다.
+2. 아래 프롬프트를 붙여넣습니다.
+
+```
+/Volumes/ External Drive 256G/Dev2/opencode/fractional-spire 프로젝트를 시작하자.
+README.md와 docs/의 문서들(intake, design-brief, learning-loop-contract, level-plan,
+technical-design, asset-guide, implementation-plan)을 먼저 읽어 줘.
+참고로 선행 프로젝트 /Volumes/ External Drive 256G/Dev2/godot/fraction-gems/의
+feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패턴을 재사용할 수 있어.
+
+이번 세션에서는 Phase 0부터 시작해서 한 번에 한 Step씩만 진행해 줘.
+각 Step마다 ① 무엇을 왜 하는지 쉬운 설명 ② 내가 직접 할 일(클릭·명령·코드)과 복사용 코드
+③ 실행해서 확인하는 방법 ④ 자주 막히는 곳을 알려 줘.
+내가 "됐어"라고 확인하면 다음 Step으로 넘어가 줘. 건너뛰거나 여러 Step을 한꺼번에 하지 마.
+```
+
+- Phase를 이어서 할 때는 "Phase 2 Step 2.3부터 이어서…"처럼 시작 지점만 바꿉니다.
+- 진행하면서 바뀐 것은 `docs/UPDATELOG.md`와 `CHANGELOG.md`에 기록합니다.
+
+---
+
+## 문서 지도 (`docs/`)
+
+| 문서 | 내용 | 읽을 때 |
+| --- | --- | --- |
+| [intake.md](docs/intake.md) | 사용자 결정·기본값·학습 목표·제약·적합성 검사 | 설계 배경 |
+| [design-brief.md](docs/design-brief.md) | 한 문장 요약, 동사, 루프 계약, 실패·보상, 공간, 범위, 아트 방향, 체크 | 설계 전체 파악 |
+| [learning-loop-contract.md](docs/learning-loop-contract.md) | 학습 루프 계약, 조항별 증명 표, **카드 12종·적 3종·판정·흡수·힌트·별 규칙**, 시작 덱 조합 가능성 표, 우회·제거 검사, 전이, 6가지 테스트 | 규칙을 구현할 때 |
+| [level-plan.md](docs/level-plan.md) | 3개 층 데이터(적·의도 사이클·보상), 첫 30초, Teach-Test-Twist, 텔레그래프, 실패·힌트, 턴 예시, 전이 | 콘텐츠를 만들 때 |
+| [technical-design.md](docs/technical-design.md) | 프로젝트 구조, 데이터 모델·스키마, 핵심 알고리즘(`Frac`·`BattleRules`·힌트 탐색·보상 뽑기), **Deckbuilder Kit 채택 전략**, 에셋 연결, 접근성, 웹 빌드, 테스트, 위험 | 코드를 쓰기 전·중 |
+| [asset-guide.md](docs/asset-guide.md) | 에셋 20여 종의 역할·설치·사용법·라이선스·크레딧 문구(CC BY 4.0 포함) | 에셋을 붙일 때마다 |
+| [implementation-plan.md](docs/implementation-plan.md) | **단계별 수업 교재.** Phase 0~6, Step별 할 일·확인·게이트, 새 세션 프롬프트, 막히는 지점, 진행 현황 | 매 세션 시작 |
+| [playtest-script.md](docs/playtest-script.md) | Phase 6 플레이테스트 관찰표·질문·6가지 테스트 증거표 | Phase 6 |
+| [UPDATELOG.md](docs/UPDATELOG.md) | 이 프로젝트의 업데이트 내역 | 변경할 때마다 |
+
+참고 문서(프로젝트 밖):
+- [교육용 웹 게임 에셋 조합 아이디어 1 — 분수 마법 카드 배틀](../../godot/godot-asset-store/education-web-game-ideas-2026-12-15.md)
+- [Godot 에셋 스토어 카탈로그](../../godot/godot-asset-store/README.md)
+- 선행 프로젝트 [분수 젬 마스터](../../godot/fraction-gems/README.md) — 구현·배포 완료(재사용 패턴: `feel.gd`, `user_settings.gd`, `scene_transition.gd`, `tools/build_web.py`, `tests/`)
+
+---
+
+## 단계별 로드맵 (요약)
+
+| Phase | 이름 | 무엇을 배우나 | 예상 |
+| ---: | --- | --- | ---: |
+| 0 | 프로젝트 초기화 + 분수 연산 라이브러리 | Compatibility 프로젝트, `Frac` 확장(덧셈·뺄셈·비교·대분수), headless 테스트 | 1~2h |
+| 1 | Deckbuilder Kit 해부 + 콘텐츠 데이터 | 에셋 설치·구조 분석, 채택 경로 A/B 결정, `cards.json`·`enemies.json` 로더 | 2~3h |
+| 2 | 전투 규칙 + 그레이박스 | `BattleRules`(판정·흡수·페이즈), **힌트 부분집합 탐색**, **몬테카를로 밸런스 시뮬레이션**, 1층 플레이 가능 | 4~6h |
+| 3 | 학습 콘텐츠·런 흐름 | 3층·보스 2페, 보상 3장 중 1장, 힌트 UI(10초·H), 패배 재도전, 도감, 세이브, 타이틀 | 4~6h |
+| 4 | 손맛·프레젠테이션(에셋 조합) | `feel.gd`(Spark·LabelUp·Juice·PulseLite), 소담·적 코드 벡터, 카드 모션, Card Paths, 전환·오디오 | 4~6h |
+| 5 | 프레임·접근성·대화 | 설정·움직임 줄이기·글자 크기, **Dialogue Manager** 소담 대사, 크레딧·업데이트 내역, 접근성 | 3~4h |
+| 6 | 웹 빌드·QA·플레이테스트 | `build_web.py`(글꼴 서브셋), 웹 내보내기(스레드 끔), 실제 입력 QA, 플레이테스트, 증거 | 3~4h |
+
+자세한 Step은 [docs/implementation-plan.md](docs/implementation-plan.md)에 있습니다.
+
+---
+
+## 에셋 스택 (2026-12-15 스토어 스냅샷 기준)
+
+| 구분 | 에셋 | 역할 | 라이선스 |
+| --- | --- | --- | --- |
+| 코어(신규) | **Deckbuilder Kit** (+ 포함 Inventory Kit) | 덱빌딩 전투 뼈대(에너지·더미·의도·보상·전투 화면) | MIT (AI 고지) |
+| 손패 연출(선택, 신규) | **Card Paths** | Balatro풍 곡선 손패·보상 부채꼴 | MIT |
+| 재사용 | **Saltmire Spark**, **GodotX Label Up**, **Saltmire Juice** | 파티클·플로팅 텍스트·화면 흔들림/히트스톱 | MIT |
+| 재사용 | **PulseLite UI Sounds** | 버튼·보상 UI 사운드 | MIT + 소리 CC BY 4.0 |
+| 재사용 | **Universal Transition Shader** | 타이틀·층 전환 | CC0 |
+| 재사용 | **Settings Menu Lite** | 볼륨·화면 설정 저장 | MIT |
+| 신규(권장) | **Dialogue Manager**, **Typewriter Dialogue Blips** | 소담 대사·타자기 블립 | MIT |
+| 선택 | Fancy StyleBoxes, @icons, Saltmire Trail, gdfxr, ChiptunePlayer | UI 패널·아이콘·잔상·효과음·BGM | MIT / CC0 |
+| 웹(선택) | Greenlight, Web Export Optimizer, Web Export Doctor, Minimize Web Build | 웹 내보내기 점검·최적화 | MIT |
+
+- 모든 에셋은 **4.8 웹(Compatibility) 안전** 기준. C# 전용·GDExtension·Forward+ 전용은 사용하지 않습니다.
+- 설치 순서·사용법·라이선스 원문은 [docs/asset-guide.md](docs/asset-guide.md)에 있습니다.
+- 실행 환경 메모: Godot 4.8 stable `/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot`, 웹 템플릿 `~/Library/Application Support/Godot/export_templates/4.8.stable/`.
+
+---
+
+## 핵심 규칙 요약 (구현 기준)
+
+- **분수 연산:** 모든 수는 `(분자, 분모)` 정수. 비교는 교차곱, 합은 통분 후 약분. 부동소수 금지
+- **턴:** 마력 3, 카드 5장 뽑기(손패 최대 10), 방패 0에서 시작. 카드 사용 → `턴 종료(E)`
+- **판정:**
+  - `방패 == 공격` → **완벽 방어**: 적 균형 −1, 흡수 0 (`완벽 방어! 5/6 = 1/2 + 1/3`)
+  - `방패 > 공격` → **과잉 방어**: 초과분을 적이 흡수해 **다음 공격에 합산**
+  - `방패 < 공격` → **방어 실패**: 하트 −1 (`1/12 부족!`)
+- **적:** 1층 슬라임(균형 2, `1/2→3/4`) · 2층 골렘(균형 3, `5/6→3/4→1과 1/4`) · 3층 보스(균형 4, 1페 `1→5/6→3/4` / 균형 2에서 각성, 2페 `1과 1/4→1과 1/6→1과 1/3`)
+- **보상·별:** 1·2층 승리 후 하트 +1(최대 5)과 카드 보상 3장 중 1장. ★ 1=클리어, ★★=하트 4+, ★★★=하트 5(무피해)
+- **힌트:** 10초 idle·`H`·힌트 버튼 → 손패에서 정확 조합(또는 최소 초과/방어 불가)을 카드 펄스+등식으로 안내
+- 자세한 내용: [docs/learning-loop-contract.md](docs/learning-loop-contract.md) §3, [docs/level-plan.md](docs/level-plan.md)
+
+---
+
+## 폴더 구조 (설계 시점)
+
+```
+fractional-spire/
+├─ README.md
+├─ CHANGELOG.md
+└─ docs/
+   ├─ UPDATELOG.md
+   ├─ intake.md
+   ├─ design-brief.md
+   ├─ learning-loop-contract.md
+   ├─ level-plan.md
+   ├─ technical-design.md
+   ├─ asset-guide.md
+   ├─ implementation-plan.md
+   └─ playtest-script.md
+```
+
+구현을 시작하면 [technical-design.md](docs/technical-design.md) §2의 구조(`scripts/`, `scenes/`, `addons/`, `data/`, `tests/`, `art/`, `sounds/`, `tools/`, `build/`)가 만들어집니다.
