@@ -1,7 +1,7 @@
 # 분수 마법 카드 배틀: 균형의 탑 (Fractional Spire)
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
-> **현재 상태 (2026-12-17):** 설계·구현 계획 문서 완료. **게임 구현은 아직 시작하지 않음** — 새 세션에서 Phase 0부터 단계별로 진행합니다.
+> **현재 상태 (2026-12-17):** **Phase 0 완료** — Godot 4.8 Compatibility 프로젝트 초기화, `Frac` 분수 연산 라이브러리, headless 테스트 53개 통과, godot-ai MCP 연결. 구현 진행 중(Phase 1부터 이어서).
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
 ---
@@ -38,6 +38,22 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 
 - Phase를 이어서 할 때는 "Phase 2 Step 2.3부터 이어서…"처럼 시작 지점만 바꿉니다.
 - 진행하면서 바뀐 것은 `docs/UPDATELOG.md`와 `CHANGELOG.md`에 기록합니다.
+
+---
+
+## 실행·테스트 방법 (Phase 0)
+
+```bash
+# 1) 에디터에서 열기 (godot-ai MCP가 켜진 편집기 세션에 연결됩니다)
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --editor --path .
+
+# 2) 첫 실행: 씬 실행(F5) — 현재 main.tscn 자리표시자 화면이 뜹니다
+
+# 3) 분수 연산 라이브러리 headless 테스트 (passed=53 failed=0, 종료 코드 0)
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_frac_ops.gd
+```
+
+- 프로젝트 설정: 렌더러 `gl_compatibility`(웹 호환), 이름 "분수 마법 카드 배틀", 기준 해상도 1280×720, stretch `canvas_items` + `expand`, 기본 글꼴 Noto Sans KR.
 
 ---
 

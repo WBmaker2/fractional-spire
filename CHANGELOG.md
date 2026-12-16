@@ -1,5 +1,17 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.2.0 — 2026-12-17 (Phase 0: 프로젝트 초기화 + 분수 연산 라이브러리)
+
+### 추가
+- Godot 4.8 Compatibility 프로젝트 설정(`project.godot`): 이름 "분수 마법 카드 배틀", 1280×720, stretch `canvas_items` + `expand`, 기본 글꼴 Noto Sans KR, 자리표시자 `scenes/main.tscn`
+- `scripts/frac.gd` (`class_name Frac`): `gcd`, `simplify`, `eq`, `cmp`, `add`, `sub`, `mul`, `to_mixed_parts`, `to_text`(대분수·가분수 병기), `improper_text`, `key`와 Dictionary 편의 함수
+- `tests/test_frac_ops.gd`: 분수 연산 headless 테스트 53개
+- `.gitignore`, `data/` 폴더, README 실행·테스트 방법, godot-ai MCP 편집기 연결
+
+### 검증
+- `Godot --headless --path . -s res://tests/test_frac_ops.gd` → `passed=53 failed=0`, 종료 코드 0
+- 일부러 틀린 테스트 1개로 `failed=1`·종료 코드 1 확인 후 되돌림
+
 ## v0.1.0 — 2026-12-17 (설계 단계, 구현 전)
 
 ### 추가
