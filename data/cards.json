@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "cards": [
+    {"id": "s_half", "name": "반원 수호진", "kind": "shield", "num": 1, "den": 2, "cost": 1, "rarity": "starter", "codex_id": "half", "desc": "방패 +1/2"},
+    {"id": "s_quarter", "name": "4분원 수호진", "kind": "shield", "num": 1, "den": 4, "cost": 1, "rarity": "starter", "codex_id": "quarter", "desc": "방패 +1/4"},
+    {"id": "s_third", "name": "3분원 수호진", "kind": "shield", "num": 1, "den": 3, "cost": 1, "rarity": "starter", "codex_id": "third", "desc": "방패 +1/3"},
+    {"id": "s_sixth", "name": "6분원 수호진", "kind": "shield", "num": 1, "den": 6, "cost": 0, "rarity": "starter", "codex_id": "sixth", "desc": "방패 +1/6"},
+    {"id": "s_focus", "name": "집중의 룬", "kind": "draw", "draw": 1, "cost": 0, "rarity": "starter", "codex_id": "focus", "desc": "카드 1장을 뽑아요"},
+
+    {"id": "r_half", "name": "반원 수호진", "kind": "shield", "num": 1, "den": 2, "cost": 1, "rarity": "common", "codex_id": "half", "desc": "방패 +1/2"},
+    {"id": "r_quarter", "name": "4분원 수호진", "kind": "shield", "num": 1, "den": 4, "cost": 1, "rarity": "common", "codex_id": "quarter", "desc": "방패 +1/4"},
+    {"id": "r_third", "name": "3분원 수호진", "kind": "shield", "num": 1, "den": 3, "cost": 1, "rarity": "common", "codex_id": "third", "desc": "방패 +1/3"},
+    {"id": "r_sixth", "name": "6분원 수호진", "kind": "shield", "num": 1, "den": 6, "cost": 0, "rarity": "common", "codex_id": "sixth", "desc": "방패 +1/6"},
+    {"id": "r_focus", "name": "집중의 룬", "kind": "draw", "draw": 1, "cost": 0, "rarity": "common", "codex_id": "focus", "desc": "카드 1장을 뽑아요"},
+    {"id": "r_two_thirds", "name": "2/3 수호진", "kind": "shield", "num": 2, "den": 3, "cost": 2, "rarity": "common", "codex_id": "two_thirds", "desc": "방패 +2/3"},
+    {"id": "r_three_quarters", "name": "3/4 수호진", "kind": "shield", "num": 3, "den": 4, "cost": 2, "rarity": "common", "codex_id": "three_quarters", "desc": "방패 +3/4"},
+    {"id": "r_whole", "name": "온전한 수호진", "kind": "shield", "num": 1, "den": 1, "cost": 2, "rarity": "uncommon", "codex_id": "whole", "desc": "방패 +1"},
+    {"id": "r_five_sixths", "name": "5/6 수호진", "kind": "shield", "num": 5, "den": 6, "cost": 2, "rarity": "uncommon", "codex_id": "five_sixths", "desc": "방패 +5/6"},
+    {"id": "r_five_quarters", "name": "1과 1/4 수호진", "kind": "shield", "num": 5, "den": 4, "cost": 3, "rarity": "uncommon", "codex_id": "five_quarters", "desc": "방패 +1과 1/4"},
+    {"id": "r_double", "name": "통분의 지팡이", "kind": "aura", "next_shield_multiplier": 2, "cost": 1, "rarity": "uncommon", "codex_id": "double", "desc": "이번 턴 다음 수호 카드를 2회 발동"},
+    {"id": "r_triple", "name": "삼중 통분", "kind": "aura", "next_shield_multiplier": 3, "cost": 2, "rarity": "rare", "codex_id": "triple", "desc": "이번 턴 다음 수호 카드를 3회 발동"}
+  ],
+  "starter_deck": ["s_half", "s_half", "s_half", "s_quarter", "s_quarter", "s_quarter", "s_third", "s_third", "s_sixth", "s_focus"],
+  "reward_pool": ["r_half", "r_quarter", "r_third", "r_sixth", "r_focus", "r_two_thirds", "r_three_quarters", "r_whole", "r_five_sixths", "r_five_quarters", "r_double", "r_triple"],
+  "rarity_weights": {
+    "floor1": {"common": 62, "uncommon": 30, "rare": 8},
+    "floor2": {"common": 45, "uncommon": 40, "rare": 15}
+  }
+}

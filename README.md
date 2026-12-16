@@ -1,7 +1,7 @@
 # 분수 마법 카드 배틀: 균형의 탑 (Fractional Spire)
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
-> **현재 상태 (2026-12-17):** **Phase 0 완료** — Godot 4.8 Compatibility 프로젝트 초기화, `Frac` 분수 연산 라이브러리, headless 테스트 53개 통과, godot-ai MCP 연결. 구현 진행 중(Phase 1부터 이어서).
+> **현재 상태 (2026-12-17):** **Phase 0~1 완료** — Godot 4.8 Compatibility 프로젝트, `Frac` 분수 연산 라이브러리(테스트 53개), Deckbuilder Kit 해부 노트와 채택 경로 B 결정, `cards.json`·`enemies.json`·`tower.json` 콘텐츠 데이터와 로더(`CardDB`·`EnemyDB`·`TowerDB`, 테스트 110개) 완료. 구현 진행 중(Phase 2부터 이어서).
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
 ---
@@ -51,7 +51,12 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 
 # 3) 분수 연산 라이브러리 headless 테스트 (passed=53 failed=0, 종료 코드 0)
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_frac_ops.gd
+
+# 4) 콘텐츠 데이터 로더 테스트 (passed=110 failed=0, 종료 코드 0)
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_content_db.gd
 ```
+
+- 참고: `addons/deckbuilder_kit/`·`addons/inventory_kit/`은 해부·참고용으로만 두고 게임 코드와 웹 빌드에는 사용하지 않습니다(경로 B — [docs/deckbuilder-anatomy.md](docs/deckbuilder-anatomy.md) §9).
 
 - 프로젝트 설정: 렌더러 `gl_compatibility`(웹 호환), 이름 "분수 마법 카드 배틀", 기준 해상도 1280×720, stretch `canvas_items` + `expand`, 기본 글꼴 Noto Sans KR.
 

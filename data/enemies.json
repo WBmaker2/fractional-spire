@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "enemies": [
+    {
+      "id": "slime",
+      "name": "분수 슬라임",
+      "floor": 1,
+      "balance_max": 2,
+      "damage": 1,
+      "cycles": [
+        {"from_balance": 2, "intents": [[1, 2], [3, 4]]}
+      ],
+      "intro": "슬라임이 몸을 둥둥 띄웠어요! 공격과 똑같은 합의 방패를 만들어요.",
+      "defeat": "슬라임이 반짝이며 균형을 되찾았어요!"
+    },
+    {
+      "id": "golem",
+      "name": "결정 골렘",
+      "floor": 2,
+      "balance_max": 3,
+      "damage": 1,
+      "cycles": [
+        {"from_balance": 3, "intents": [[5, 6], [3, 4], [5, 4]]}
+      ],
+      "intro": "골렘의 공격이 커졌어요. 1과 1/4은 5/4와 같아요!",
+      "defeat": "골렘의 수정이 고르게 빛나요!"
+    },
+    {
+      "id": "warden",
+      "name": "균열의 탑지기",
+      "floor": 3,
+      "balance_max": 4,
+      "damage": 1,
+      "cycles": [
+        {"from_balance": 4, "intents": [[1, 1], [5, 6], [3, 4]]},
+        {"from_balance": 2, "is_awakened": true, "intents": [[5, 4], [7, 6], [4, 3]]}
+      ],
+      "intro": "탑의 마지막 수호자, 탑지기가 길을 막아섰어요!",
+      "awaken_line": "탑지기가 각성했어요! 이제 분모가 다른 대분수 공격이 와요.",
+      "defeat": "탑의 균형이 회복되었어요!"
+    }
+  ]
+}

@@ -221,7 +221,7 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 | Phase 0/1 설계 문서 (intake·design-brief·learning-loop-contract·level-plan·technical-design·asset-guide) | ☑ 완료 (2026-12-17) |
 | 구현 계획·플레이테스트 스크립트 문서 | ☑ 완료 (2026-12-17) |
 | Phase 0 프로젝트 초기화 + 분수 연산 라이브러리 | ☑ 완료 (2026-12-17) |
-| Phase 1 Deckbuilder Kit 해부 + 콘텐츠 데이터 | ☐ |
+| Phase 1 Deckbuilder Kit 해부 + 콘텐츠 데이터 | ☑ 완료 (2026-12-17) — 경로 B 결정 |
 | Phase 2 전투 규칙 + 그레이박스 | ☐ |
 | Phase 3 학습 콘텐츠·런 흐름 | ☐ |
 | Phase 4 손맛·프레젠테이션 | ☐ |

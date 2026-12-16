@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "title": "균형의 탑",
+  "default_seed": 20261217,
+  "starting_hearts": 5,
+  "max_hearts": 5,
+  "energy_per_turn": 3,
+  "draw_per_turn": 5,
+  "hand_limit": 10,
+  "heal_after_floor": 1,
+  "hint_idle_seconds": 10.0,
+  "reward_count": 3,
+  "stars": {"clear": 1, "hearts_4": 2, "hearts_5": 3},
+  "floors": [
+    {
+      "floor": 1,
+      "enemy": "slime",
+      "name": "1층 · 분수 슬라임",
+      "rule": "공격과 똑같은 합의 방패를 만들면 완벽 방어!",
+      "first_hand": ["s_half", "s_quarter", "s_third", "s_sixth", "s_focus"],
+      "reward": true,
+      "reward_weights_key": "floor1"
+    },
+    {
+      "floor": 2,
+      "enemy": "golem",
+      "name": "2층 · 결정 골렘",
+      "rule": "1과 1/4 = 5/4 — 대분수도 통분으로 정확히!",
+      "reward": true,
+      "reward_weights_key": "floor2"
+    },
+    {
+      "floor": 3,
+      "enemy": "warden",
+      "name": "3층 · 균열의 탑지기",
+      "rule": "균형이 2 남으면 탑지기가 각성해요!",
+      "reward": false,
+      "reward_weights_key": ""
+    }
+  ]
+}

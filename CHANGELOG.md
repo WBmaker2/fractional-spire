@@ -1,5 +1,23 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.3.0 — 2026-12-17 (Phase 1: Deckbuilder Kit 해부 + 콘텐츠 데이터)
+
+### 추가
+- `docs/deckbuilder-anatomy.md`: Deckbuilder Kit·Inventory Kit 구조, 전역 클래스, 카드/효과/적 의도/턴 흐름/보상 위치, 정수 고정 지점과 개조 지점(줄 번호), 경로 B 결정 이유
+- `data/cards.json`: 카드 17항목(도감 12종 = 시작 5종 + 신규 7종, 보상 풀 12종), 시작 덱 10장, 층별 희귀도 가중치(1층 62/30/8, 2층 45/40/15)
+- `data/enemies.json`: 분수 슬라임·결정 골렘·균열의 탑지기(1페/각성 2페) 의도 사이클
+- `data/tower.json`: 3개 층, 1층 고정 첫 손패, 기본 시드·하트·마력·드로우·손패 한도·치유·힌트 시간·별 기준
+- `scripts/card_db.gd` (`CardDB`), `scripts/enemy_db.gd` (`EnemyDB`), `scripts/tower_db.gd` (`TowerDB`): JSON 로더와 검증(잘못된 kind·0 이하 분모·음수 비용 등은 경고 후 건너뜀, 선택 필드는 기본값 보완)
+- `tests/test_content_db.gd`: 실제 데이터·검증·누락 파일 테스트 110개
+- `addons/deckbuilder_kit/`, `addons/inventory_kit/`: 해부·참고용으로 설치(게임 코드·웹 빌드에는 미사용)
+
+### 결정
+- 채택 경로 **B**: 자체 전투 UI + 자체 규칙 레이어. 키트는 정수 HP·방어·피해 흡수 모델과 Inventory Kit 의존 UI라 분수 판정·흡수·균형/하트 규칙에 맞지 않음. 시드 고정 RNG·가중 보상·데이터 주도 설계 아이디어만 채택
+
+### 검증
+- 키트 원본 테스트: 45 passed, 0 failed (9112 ms)
+- `tests/test_content_db.gd`: `passed=110 failed=0`, 종료 코드 0
+
 ## v0.2.0 — 2026-12-17 (Phase 0: 프로젝트 초기화 + 분수 연산 라이브러리)
 
 ### 추가
