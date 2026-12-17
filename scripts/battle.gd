@@ -102,6 +102,10 @@ var _overlay_card: PanelContainer
 var _overlay_box: VBoxContainer
 var _overlay_title: Label
 var _overlay_detail: Label
+var _camera: Camera2D
+var _backdrop: BattleBackdrop
+var _magic_circle: MagicCircle
+var _sodam: Sodam
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -129,6 +133,9 @@ func _ready() -> void:
 	start_battle(RunState.floor_num, RunState.hearts, RunState.deck, RunState.floor_seed())
 	_show_floor_banner()
 	SettingsData.apply_text_scale(self)
+	Feel.wire_buttons(self)
+	if _sodam != null:
+		_sodam.set_base_state("worry" if hearts <= 1 else "think")
 
 func _process(delta: float) -> void:
 	if outcome != "" or _busy or _ending_turn:
@@ -234,6 +241,8 @@ func _start_player_turn(is_first: bool) -> void:
 	current_intent_base = base
 	intent_absorbed_applied = absorbed_before
 	current_intent = BattleRules.next_intent(base, absorbed_before)
+	if _sodam != null:
+		_sodam.set_base_state("worry" if hearts <= 1 else "think")
 	emit_signal("player_turn_started", turn_number)
 
 func _draw_cards(count: int) -> Array[String]:
@@ -273,11 +282,16 @@ func request_play_card(hand_index: int) -> bool:
 		return false
 	if int(card_data.get("cost", 0)) > energy:
 		_set_feedback("마력이 부족해요!", COL_DANGER)
+		Feel.card_refused(Vector2(640, 336))
+		if _sodam != null:
+			_sodam.react("worry", 0.6)
 		return false
+	var ghost_rect: Rect2 = _hand_card_rect(hand_index)
 	var state: Dictionary = {"shield": shield, "multiplier": multiplier, "energy": energy, "draw_pending": 0}
 	var res: Dictionary = BattleRules.apply_card(state, card_data)
 	if res.has("error"):
 		_set_feedback("지금은 낼 수 없어요", COL_DANGER)
+		Feel.card_refused(Vector2(640, 336))
 		return false
 	var kind: String = str(card_data.get("kind", ""))
 	var before_mult: int = multiplier
@@ -291,12 +305,26 @@ func request_play_card(hand_index: int) -> bool:
 		var new_shield: Dictionary = res.get("shield", shield)
 		shield = new_shield.duplicate()
 		multiplier = 1
+		Feel.card_shield_cast(Vector2(640, 336), "방패 %s" % Frac.text_f(shield), before_mult > 1)
+		if _magic_circle != null:
+			_magic_circle.pulse(0.8)
+		if _sodam != null:
+			_sodam.react("cast", 0.45)
 	elif kind == "aura":
 		multiplier = int(res.get("multiplier", 1))
+		Feel.card_aura_cast(Vector2(640, 336), multiplier)
+		if _magic_circle != null:
+			_magic_circle.pulse(0.55)
+		if _sodam != null:
+			_sodam.react("cast", 0.45)
 	elif kind == "draw":
 		var pending: int = int(res.get("draw_pending", 0))
 		drawn_now = _draw_cards(pending)
+		Feel.card_draw(Vector2(640, 520), drawn_now.size())
+		if _sodam != null:
+			_sodam.react("cast", 0.4)
 	discard_pile.append(card_id)
+	_fly_card_ghost(ghost_rect, card_data, kind)
 	hinted_cards.clear()
 	hinted_aura = -1
 	hint_idle_timer = 0.0
@@ -308,6 +336,39 @@ func request_play_card(hand_index: int) -> bool:
 	_refresh_all()
 	emit_signal("card_played", card_data, hand_index)
 	return true
+
+## 손패 카드의 화면 사각형 (카드 날아가는 연출용)
+func _hand_card_rect(hand_index: int) -> Rect2:
+	if _hand_box == null or hand_index < 0 or hand_index >= _hand_box.get_child_count():
+		return Rect2()
+	var view: Control = _hand_box.get_child(hand_index) as Control
+	if view == null:
+		return Rect2()
+	return Rect2(view.global_position - global_position, view.size)
+
+## 사용한 카드가 방패 마법진으로 날아가는 연출 (상태·손패는 이미 갱신된 뒤)
+func _fly_card_ghost(rect: Rect2, card_data: Dictionary, kind: String) -> void:
+	if not Feel.effects_on() or rect.size.x <= 1.0:
+		return
+	var ghost := CardView.new()
+	ghost.name = "FlyingCard"
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.z_index = 30
+	ghost.position = rect.position
+	ghost.size = rect.size
+	ghost.pivot_offset = rect.size * 0.5
+	add_child(ghost)
+	ghost.setup(card_data, -1, true)
+	var target_pos: Vector2 = Vector2(640.0 - rect.size.x * 0.2, 336.0 - rect.size.y * 0.2)
+	var target_scale: float = 0.40 if kind == "shield" else (0.55 if kind == "aura" else 0.72)
+	var tilt: float = -0.18 if kind == "shield" else 0.14
+	var t := ghost.create_tween()
+	t.set_parallel(true)
+	t.tween_property(ghost, "position", target_pos, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(ghost, "scale", Vector2(target_scale, target_scale), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(ghost, "rotation", tilt, 0.24)
+	t.tween_property(ghost, "modulate:a", 0.0, 0.24).set_delay(0.06)
+	t.chain().tween_callback(ghost.queue_free)
 
 ## 턴 종료 → 방어 판정 → 다음 턴(또는 승리/패배·보상·결과). 성공하면 true.
 func request_end_turn() -> bool:
@@ -346,6 +407,13 @@ func request_end_turn() -> bool:
 				if not sum_keys_battle.has(sum_key):
 					sum_keys_battle.append(sum_key)
 				SaveGame.discover_sum(sum_key)
+			if _enemy_view != null:
+				_enemy_view.react("perfect")
+			if _magic_circle != null:
+				_magic_circle.pulse(1.25)
+			if _sodam != null:
+				_sodam.react("cheer", 1.0)
+			Feel.perfect_guard(_camera, Vector2(640, 168), Vector2(640, 336), formula)
 		"over":
 			over_count += 1
 			var absorb_frac: Dictionary = defense.get("absorb", Frac.zero())
@@ -354,6 +422,11 @@ func request_end_turn() -> bool:
 			_set_feedback(text, COL_ROSE)
 			_log(text)
 			miss_log.append({"result": "over", "intent": current_intent.duplicate(), "shield": shield.duplicate(), "diff": diff.duplicate()})
+			if _magic_circle != null:
+				_magic_circle.pulse(0.35)
+			if _sodam != null:
+				_sodam.react("worry", 0.85)
+			Feel.over_defend(_camera, Vector2(640, 300), "%s 초과 → 흡수" % Frac.text_f(diff))
 		_:
 			under_count += 1
 			consecutive_fails += 1
@@ -365,6 +438,11 @@ func request_end_turn() -> bool:
 			miss_log.append({"result": "under", "intent": current_intent.duplicate(), "shield": shield.duplicate(), "diff": diff.duplicate()})
 			if consecutive_fails >= 2 and consecutive_fails % 2 == 0:
 				_pending_fail_hint = true
+			if _sodam != null:
+				_sodam.react("worry", 0.95)
+			Feel.fail_defend(_camera, Vector2(640, 300), "%s 부족!" % Frac.text_f(diff))
+			if _hearts_label != null:
+				Feel.flash(_hearts_label, Color(2.6, 0.75, 0.75, 1.0))
 	judgment["text"] = text
 	judgment["balance_after"] = balance
 	judgment["hearts_after"] = hearts
@@ -374,6 +452,11 @@ func request_end_turn() -> bool:
 
 	if balance <= 0:
 		outcome = "victory"
+		if _enemy_view != null:
+			_enemy_view.react("defeat")
+		if _sodam != null:
+			_sodam.react("cheer", 2.2)
+		Feel.victory(_camera, Vector2(640, 330))
 		_refresh_all()
 		emit_signal("judgment_resolved", judgment)
 		_ending_turn = false
@@ -381,6 +464,9 @@ func request_end_turn() -> bool:
 		return true
 	if hearts <= 0:
 		outcome = "defeat"
+		if _enemy_view != null:
+			_enemy_view.react("defeat")
+		Feel.defeat(_camera)
 		_refresh_all()
 		emit_signal("judgment_resolved", judgment)
 		_ending_turn = false
@@ -446,6 +532,9 @@ func _show_hint_result(res: Dictionary, need: Dictionary, explain: bool = false,
 		if not Frac.eq_f(need, current_intent):
 			text += "  (남은 필요량: %s)" % Frac.text_f(need)
 		_set_feedback(prefix + text, COL_GOLD)
+		Feel.hint_ping(Vector2(640, 336))
+		if _sodam != null:
+			_sodam.react("think", 0.8)
 	elif status == "min_over":
 		for idx in (res.get("cards", []) as Array):
 			hinted_cards.append(int(idx))
@@ -453,8 +542,14 @@ func _show_hint_result(res: Dictionary, need: Dictionary, explain: bool = false,
 		var total: Dictionary = res.get("total", Frac.zero())
 		var excess: Dictionary = res.get("excess", Frac.zero())
 		_set_feedback(prefix + "정확히 막을 수 없어요 — 최소 초과: %s (%s)" % [Frac.text_f(excess), Frac.text_f(total)], COL_ROSE)
+		Feel.hint_ping(Vector2(640, 336))
+		if _sodam != null:
+			_sodam.react("worry", 0.85)
 	else:
 		_set_feedback(prefix + "이번 손패로는 막을 수 없어요. 하트를 지키는 선택을 해요", COL_DANGER)
+		Feel.sfx(&"notification", -8.0)
+		if _sodam != null:
+			_sodam.react("worry", 1.0)
 	_refresh_hand()
 
 ## 조합 결과를 "1/2 × 2 + 1/4 = 1과 1/4" 형태 문자열로 (오라는 가장 큰 수호 카드에 적용)
@@ -621,11 +716,13 @@ func _change_scene(path: String) -> void:
 		get_tree().change_scene_to_file(path)
 
 func _show_reward_overlay(res: Dictionary) -> void:
+	Feel.sfx(&"reward", -4.0)
 	reward_offer.clear()
 	for id in (res.get("reward_offer", []) as Array):
 		reward_offer.append(str(id))
 	reward_offer = RunState.pending_rewards.duplicate()
 	_clear_overlay()
+	_overlay_card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_GOLD, 3, 24, 26))
 	_set_overlay_card_size(Vector2(1040, 560))
 	_overlay_title = _overlay_make_title("층 클리어!", COL_GOLD, 42)
 	var healed: int = int(res.get("healed", 0))
@@ -634,8 +731,7 @@ func _show_reward_overlay(res: Dictionary) -> void:
 		sub_text = "수정 심장 +%d (남은 하트 %d) · 다음 층으로 가기 전에 카드 1장을 고르세요" % [healed, int(res.get("hearts", hearts))]
 	else:
 		sub_text = "수정 심장은 가득 찼어요 (하트 %d) · 다음 층으로 가기 전에 카드 1장을 고르세요" % int(res.get("hearts", hearts))
-	var sub := _overlay_make_label(sub_text, 20, COL_CREAM)
-	_overlay_box.add_child(sub)
+	var _sub := _overlay_make_label(sub_text, 20, COL_CREAM)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 8)
 	_overlay_box.add_child(spacer)
@@ -653,11 +749,12 @@ func _show_reward_overlay(res: Dictionary) -> void:
 		view.setup(card_data, i, true)
 		view.pressed.connect(_on_reward_card_pressed)
 		row.add_child(view)
-	var foot := _overlay_make_label("카드를 누르면 덱에 들어가요 · 1장 필수", 16, COL_MUTED)
-	_overlay_box.add_child(foot)
+	var _foot := _overlay_make_label("카드를 누르면 덱에 들어가요 · 1장 필수", 16, COL_MUTED)
 	_overlay_primary_action = Callable()
 	_overlay.visible = true
 	_reward_choice_pending = false
+	SettingsData.apply_text_scale(self)
+	Feel.wire_buttons(_overlay_box)
 
 func _on_reward_card_pressed(view: CardView) -> void:
 	if _reward_choice_pending or not _overlay.visible:
@@ -668,14 +765,16 @@ func _on_reward_card_pressed(view: CardView) -> void:
 	if not RunState.choose_reward(card_id):
 		return
 	_reward_choice_pending = true
+	Feel.reward_pick(view.global_position + view.size * 0.5, "+" + str(view.card.get("name", "카드")))
 	RunState.advance_to_next_floor()
 	# 선택한 카드를 잠깐 보여 주고 다음 층 전투로
-	await get_tree().create_timer(0.28).timeout
+	await get_tree().create_timer(0.34).timeout
 	if is_inside_tree():
 		_change_scene(SCENE_BATTLE)
 
 func _show_final_result_overlay(fin: Dictionary) -> void:
 	_clear_overlay()
+	_overlay_card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_GOLD, 3, 24, 26))
 	_set_overlay_card_size(Vector2(680, 520))
 	var stars: int = int(fin.get("stars", 1))
 	_overlay_title = _overlay_make_title("탑의 균형을 되찾았어요!", COL_GOLD, 34)
@@ -684,10 +783,16 @@ func _show_final_result_overlay(fin: Dictionary) -> void:
 		star_text += "★ " if i < stars else "☆ "
 	var star_label := _overlay_make_label(star_text.strip_edges(), 54, COL_GOLD)
 	star_label.name = "Stars"
-	_overlay_box.add_child(star_label)
+	# 별 1~3 팝 등장 (움직임 줄이기면 정지)
+	if not SettingsData.reduced_motion:
+		star_label.pivot_offset = Vector2(300, 34)
+		star_label.scale = Vector2(0.35, 0.35)
+		var star_tween := star_label.create_tween()
+		star_tween.tween_interval(0.12)
+		star_tween.tween_property(star_label, "scale", Vector2(1.22, 1.22), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		star_tween.tween_property(star_label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var detail: String = "남은 수정 심장 %d / %d\n완벽 방어 %d회 · 과잉 방어 %d회 · 방어 실패 %d회\n클리어 턴 %d · 힌트 %d회" % [int(fin.get("hearts", 0)), max_hearts, int(fin.get("perfect", 0)), int(fin.get("over", 0)), int(fin.get("under", 0)), int(fin.get("turns", 0)), int(fin.get("hints_used", 0))]
 	_overlay_detail = _overlay_make_label(detail, 21, COL_CREAM)
-	_overlay_box.add_child(_overlay_detail)
 	var best_label: Label
 	if bool(fin.get("best_updated", false)):
 		best_label = _overlay_make_label("새 최고 기록!", 20, COL_MINT)
@@ -697,7 +802,6 @@ func _show_final_result_overlay(fin: Dictionary) -> void:
 			best_label = _overlay_make_label("최고 기록: 별 %d · 최소 턴 %d · 완벽 방어 %d" % [int(best.get("max_stars", 0)), int(best.get("min_turns", 0)), int(best.get("best_perfect", 0))], 17, COL_MUTED)
 		else:
 			best_label = _overlay_make_label("", 17, COL_MUTED)
-	_overlay_box.add_child(best_label)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	_overlay_box.add_child(gap)
@@ -713,24 +817,23 @@ func _show_final_result_overlay(fin: Dictionary) -> void:
 	_overlay_primary_action = _on_play_again
 	_overlay.visible = true
 	primary.grab_focus.call_deferred()
+	SettingsData.apply_text_scale(self)
+	Feel.wire_buttons(_overlay_box)
 
 func _show_defeat_overlay(summary: Dictionary) -> void:
 	_clear_overlay()
+	_overlay_card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_ROSE, 3, 24, 26))
 	_set_overlay_card_size(Vector2(760, 540))
 	_overlay_title = _overlay_make_title("패배…", COL_ROSE, 42)
 	var detail: String = "수정 심장이 모두 깨졌어요.\n완벽 방어 %d회 · 과잉 방어 %d회 · 방어 실패 %d회" % [int(summary.get("perfect", 0)), int(summary.get("over", 0)), int(summary.get("under", 0))]
 	_overlay_detail = _overlay_make_label(detail, 22, COL_CREAM)
-	_overlay_box.add_child(_overlay_detail)
 	var missed: String = str(summary.get("most_missed", ""))
 	if not missed.is_empty():
-		var miss_label := _overlay_make_label("가장 많이 어긋난 계산: " + missed, 19, COL_GOLD)
-		_overlay_box.add_child(miss_label)
+		var _miss_label := _overlay_make_label("가장 많이 어긋난 계산: " + missed, 19, COL_GOLD)
 	var example: String = str(summary.get("hint_example", ""))
 	if not example.is_empty():
-		var ex_label := _overlay_make_label("힌트: %s" % example, 19, COL_MINT)
-		_overlay_box.add_child(ex_label)
-	var note := _overlay_make_label("이 층 다시 도전은 이 층 시작 상태(덱·하트)로 돌아가요.", 16, COL_MUTED)
-	_overlay_box.add_child(note)
+		var _ex_label := _overlay_make_label("힌트: %s" % example, 19, COL_MINT)
+	var _note := _overlay_make_label("이 층 다시 도전은 이 층 시작 상태(덱·하트)로 돌아가요.", 16, COL_MUTED)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	_overlay_box.add_child(gap)
@@ -746,6 +849,8 @@ func _show_defeat_overlay(summary: Dictionary) -> void:
 	_overlay_primary_action = _on_retry_floor
 	_overlay.visible = true
 	primary.grab_focus.call_deferred()
+	SettingsData.apply_text_scale(self)
+	Feel.wire_buttons(_overlay_box)
 
 func _show_simple_end_overlay(p_outcome: String) -> void:
 	_clear_overlay()
@@ -756,7 +861,6 @@ func _show_simple_end_overlay(p_outcome: String) -> void:
 	else:
 		_overlay_title = _overlay_make_title("패배…", COL_ROSE, 40)
 		_overlay_detail = _overlay_make_label("완벽 방어 %d회 · 과잉 방어 %d회 · 방어 실패 %d회" % [perfect_count, over_count, under_count], 21, COL_CREAM)
-	_overlay_box.add_child(_overlay_detail)
 	var primary := _overlay_make_button("다시 시작 (R)", true, 22, Vector2(280, 56))
 	primary.pressed.connect(request_restart)
 	_overlay_box.add_child(primary)
@@ -826,12 +930,28 @@ func _make_label(text: String, font_size: int, color: Color, align: int = HORIZO
 	return l
 
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.name = "Background"
-	bg.color = COL_BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	# 카메라 (Juice 화면 흔들림용 — 기준 1280×720 가운데)
+	_camera = Camera2D.new()
+	_camera.name = "ShakeCamera"
+	_camera.position = Vector2(640, 360)
+	add_child(_camera)
+	_camera.make_current()
+
+	# 밤의 균형의 탑 배경 (코드 드로잉)
+	_backdrop = BattleBackdrop.new()
+	_backdrop.name = "Backdrop"
+	add_child(_backdrop)
+
+	# 방패 마법진 (적 아래·방패 합계 뒤)
+	_magic_circle = MagicCircle.new()
+	_magic_circle.name = "MagicCircle"
+	_magic_circle.anchor_left = 0.5
+	_magic_circle.anchor_right = 0.5
+	_magic_circle.offset_left = -112.0
+	_magic_circle.offset_right = 112.0
+	_magic_circle.offset_top = 222.0
+	_magic_circle.offset_bottom = 446.0
+	add_child(_magic_circle)
 
 	# 왼쪽 위 HUD
 	var hud := PanelContainer.new()
@@ -859,8 +979,8 @@ func _build_ui() -> void:
 	_enemy_view.anchor_right = 0.5
 	_enemy_view.offset_left = -340.0
 	_enemy_view.offset_right = 340.0
-	_enemy_view.offset_top = 40.0
-	_enemy_view.offset_bottom = 324.0
+	_enemy_view.offset_top = 16.0
+	_enemy_view.offset_bottom = 300.0
 	add_child(_enemy_view)
 
 	# 방패 합계 패널
@@ -868,11 +988,11 @@ func _build_ui() -> void:
 	shield_panel.name = "ShieldPanel"
 	shield_panel.anchor_left = 0.5
 	shield_panel.anchor_right = 0.5
-	shield_panel.offset_left = -230.0
-	shield_panel.offset_right = 230.0
-	shield_panel.offset_top = 318.0
-	shield_panel.offset_bottom = 382.0
-	shield_panel.add_theme_stylebox_override("panel", _panel_style(Color("141833"), Color("3f8f7a"), 2, 20, 8))
+	shield_panel.offset_left = -236.0
+	shield_panel.offset_right = 236.0
+	shield_panel.offset_top = 296.0
+	shield_panel.offset_bottom = 360.0
+	shield_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.08, 0.18, 0.88), Color("3f8f7a"), 2, 22, 8))
 	shield_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shield_panel)
 	var shield_box := HBoxContainer.new()
@@ -892,10 +1012,10 @@ func _build_ui() -> void:
 	_feedback_label.name = "Feedback"
 	_feedback_label.anchor_left = 0.0
 	_feedback_label.anchor_right = 1.0
-	_feedback_label.offset_left = 280.0
-	_feedback_label.offset_right = -280.0
-	_feedback_label.offset_top = 386.0
-	_feedback_label.offset_bottom = 430.0
+	_feedback_label.offset_left = 268.0
+	_feedback_label.offset_right = -268.0
+	_feedback_label.offset_top = 364.0
+	_feedback_label.offset_bottom = 406.0
 	_feedback_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_feedback_label)
@@ -959,6 +1079,17 @@ func _build_ui() -> void:
 	_restart_btn.pressed.connect(_on_restart_pressed)
 	buttons.add_child(_restart_btn)
 	UiKit.add_pulse(_end_turn_btn)
+
+	# 소담 — 견습 마법사 마스코트 (오른쪽, 버튼 위)
+	_sodam = Sodam.new()
+	_sodam.name = "Sodam"
+	_sodam.anchor_left = 1.0
+	_sodam.anchor_right = 1.0
+	_sodam.offset_left = -226.0
+	_sodam.offset_right = -18.0
+	_sodam.offset_top = 148.0
+	_sodam.offset_bottom = 396.0
+	add_child(_sodam)
 
 	# 층 시작·각성 배너 (잠깐 나타났다 사라짐)
 	_banner = PanelContainer.new()
@@ -1064,6 +1195,11 @@ func _on_enemy_awakened(cycle: Dictionary) -> void:
 	_log(line)
 	_set_feedback(line, COL_ROSE)
 	_show_banner("탑지기 각성!", "소담: " + line, COL_ROSE, 2.0)
+	Feel.enemy_awaken(_camera, Vector2(640, 168))
+	if _sodam != null:
+		_sodam.react("worry", 1.1)
+	if _magic_circle != null:
+		_magic_circle.pulse(1.0)
 
 func _show_floor_banner() -> void:
 	var title_text: String = str(floor_def.get("name", "%d층" % floor_num))
@@ -1146,12 +1282,19 @@ func _refresh_hud() -> void:
 		_aura_label.text = "다음 수호 카드 ×%d" % multiplier
 	else:
 		_aura_label.text = ""
+	if _magic_circle != null:
+		var s_val: float = float(int(shield.get("num", 0))) / float(maxi(1, int(shield.get("den", 1))))
+		var i_val: float = float(int(current_intent.get("num", 0))) / float(maxi(1, int(current_intent.get("den", 1))))
+		var charge: float = 0.0 if i_val <= 0.0001 else clampf(s_val / i_val, 0.0, 1.0)
+		_magic_circle.set_charge(charge, EnemyDB.is_awakened_cycle(enemy, balance) and phase_index > 0)
 
 func _refresh_enemy() -> void:
 	if _enemy_view == null or enemy.is_empty():
 		return
 	var awakened: bool = EnemyDB.is_awakened_cycle(enemy, balance) and phase_index > 0
 	_enemy_view.setup(enemy, balance, current_intent_base, intent_absorbed_applied, current_intent, awakened)
+	if _backdrop != null:
+		_backdrop.apply_theme(floor_num, awakened)
 
 func _refresh_hand() -> void:
 	if _hand_box == null:

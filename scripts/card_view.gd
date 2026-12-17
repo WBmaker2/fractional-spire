@@ -39,6 +39,8 @@ var selected: bool = false
 var hinted: bool = false
 var _font: Font
 var _hovered: bool = false
+var _hover_tween: Tween
+var _hint_t: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -49,7 +51,24 @@ func _ready() -> void:
 			_font = res as Font
 	if not mouse_entered.is_connected(_on_mouse_entered):
 		mouse_entered.connect(_on_mouse_entered)
+	if not mouse_exited.is_connected(_on_mouse_exited):
 		mouse_exited.connect(_on_mouse_exited)
+	if not resized.is_connected(_update_pivot):
+		resized.connect(_update_pivot)
+	_update_pivot.call_deferred()
+
+func _update_pivot() -> void:
+	pivot_offset = size * 0.5
+
+func _process(delta: float) -> void:
+	if selected or hinted:
+		_hint_t += delta
+		queue_redraw()
+
+func _reduced_motion() -> bool:
+	if has_node("/root/SettingsData"):
+		return bool(get_node("/root/SettingsData").get("reduced_motion"))
+	return false
 
 func setup(card_data: Dictionary, index: int, is_playable: bool = true) -> void:
 	card = card_data.duplicate(true)
@@ -60,6 +79,7 @@ func setup(card_data: Dictionary, index: int, is_playable: bool = true) -> void:
 func set_state(p_selected: bool, p_hinted: bool) -> void:
 	selected = p_selected
 	hinted = p_hinted
+	set_process(p_selected or p_hinted)
 	queue_redraw()
 
 func set_hovered(value: bool) -> void:
@@ -70,9 +90,28 @@ func set_hovered(value: bool) -> void:
 
 func _on_mouse_entered() -> void:
 	set_hovered(true)
+	if not playable:
+		return
+	z_index = 5
+	if _reduced_motion():
+		return
+	if _hover_tween != null and _hover_tween.is_valid():
+		_hover_tween.kill()
+	_update_pivot()
+	_hover_tween = create_tween()
+	_hover_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hover_tween.tween_property(self, "scale", Vector2(1.07, 1.07), 0.14)
 
 func _on_mouse_exited() -> void:
 	set_hovered(false)
+	z_index = 0
+	if _reduced_motion():
+		return
+	if _hover_tween != null and _hover_tween.is_valid():
+		_hover_tween.kill()
+	_hover_tween = create_tween()
+	_hover_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_hover_tween.tween_property(self, "scale", Vector2.ONE, 0.12)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -111,6 +150,20 @@ func _draw() -> void:
 	var accent: Color = _accent_color()
 	var radius: int = int(round(w * 0.085))
 
+	# 힌트·선택 금빛 펄스 (카드 뒤 은은한 금빛 후광)
+	if hinted or selected:
+		var pulse: float = 1.0
+		if not _reduced_motion():
+			pulse = 0.55 + 0.45 * (0.5 + 0.5 * sin(_hint_t * 5.2))
+		var glow := StyleBoxFlat.new()
+		glow.bg_color = Color(0, 0, 0, 0)
+		glow.border_color = Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, (0.85 if hinted else 0.55) * pulse)
+		glow.set_border_width_all(5)
+		glow.set_corner_radius_all(radius + 5)
+		draw_style_box(glow, Rect2(Vector2(-5, -5), Vector2(w + 10.0, h - 4.0 + 10.0)))
+		if hinted:
+			draw_rect(Rect2(-2, -2, w + 4.0, h), Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, 0.10 * pulse))
+
 	# 카드 본체 (아래쪽 그림자 포함)
 	var shadow := StyleBoxFlat.new()
 	shadow.bg_color = Color(0.03, 0.03, 0.08, 0.45 if playable else 0.25)
@@ -134,6 +187,13 @@ func _draw() -> void:
 	body.border_color = border_color
 	body.set_border_width_all(border_width)
 	draw_style_box(body, Rect2(Vector2.ZERO, Vector2(w, h - 4.0)))
+	# 안쪽 얇은 장식선
+	var inner := StyleBoxFlat.new()
+	inner.bg_color = Color(0, 0, 0, 0)
+	inner.border_color = Color(accent.r, accent.g, accent.b, 0.30)
+	inner.set_border_width_all(1)
+	inner.set_corner_radius_all(maxi(2, radius - 5))
+	draw_style_box(inner, Rect2(Vector2(5, 5), Vector2(w - 10.0, h - 14.0)))
 
 	# 희귀도 배지 (오른쪽 위)
 	var rarity: String = str(card.get("rarity", "common"))
@@ -195,6 +255,13 @@ func _draw() -> void:
 			var line_w: float = maxf(ns.x, ds.x) + w * 0.10
 			draw_line(Vector2(cx - line_w * 0.5, h * 0.415), Vector2(cx + line_w * 0.5, h * 0.415), accent, maxf(2.5, w * 0.022), true)
 			draw_string(font, Vector2(cx - ds.x * 0.5, h * 0.555), den_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font, COL_INK)
+			# 값에 맞는 작은 룬 마름모 (분수선 양옆)
+			var rune_r: float = maxf(3.6, w * 0.032)
+			for side in [-1.0, 1.0]:
+				var rc: Vector2 = Vector2(cx + side * (line_w * 0.5 + rune_r + 5.0), h * 0.415)
+				draw_colored_polygon(PackedVector2Array([
+					rc + Vector2(0, -rune_r), rc + Vector2(rune_r * 0.8, 0), rc + Vector2(0, rune_r), rc + Vector2(-rune_r * 0.8, 0),
+				]), accent)
 		# 가분수면 대분수 힌트 (예: 5/4 → 1과 1/4)
 		if num > den:
 			var mixed: String = Frac.to_text(num, den)

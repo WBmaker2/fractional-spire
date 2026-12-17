@@ -224,7 +224,7 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 | Phase 1 Deckbuilder Kit 해부 + 콘텐츠 데이터 | ☑ 완료 (2026-12-17) — 경로 B 결정 |
 | Phase 2 전투 규칙 + 그레이박스 | ☑ 완료 (2026-12-17) — 드로우 6장 조정 |
 | Phase 3 학습 콘텐츠·런 흐름 | ☑ 완료 (2026-12-17) — 우회 0/300, 정상 99/100 |
-| Phase 4 손맛·프레젠테이션 | ☐ |
+| Phase 4 손맛·프레젠테이션 | ☑ 완료 (2026-12-17) — 플러그인 직접 호출 0건 |
 | Phase 5 프레임·접근성·대화 | ☐ |
 | Phase 6 웹 빌드·QA·플레이테스트 | ☐ |
 

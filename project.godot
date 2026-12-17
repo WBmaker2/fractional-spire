@@ -22,6 +22,13 @@ boot_splash/bg_color=Color(0.0901961, 0.101961, 0.207843, 1)
 SettingsData="*res://scripts/user_settings.gd"
 SaveGame="*res://scripts/save_game.gd"
 RunState="*res://scripts/run_state.gd"
+Spark="*res://addons/saltmire_spark/spark.gd"
+GodotxLabelUp="*res://addons/godotx_label_up/runtime/godotx_label_up.gd"
+Juice="*res://addons/saltmire_juice/juice.gd"
+PulseLiteUI="*res://addons/pulselite_ui/PulseLiteUI.gd"
+Audio="*res://scripts/audio.gd"
+Feel="*res://scripts/feel.gd"
+Transition="*res://scripts/scene_transition.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
@@ -33,7 +40,7 @@ window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/saltmire_spark/plugin.cfg", "res://addons/godotx_label_up/plugin.cfg", "res://addons/saltmire_juice/plugin.cfg", "res://addons/pulselite_ui/plugin.cfg")
 
 [gui]
 

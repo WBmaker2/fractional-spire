@@ -21,6 +21,7 @@ var _modal_box: VBoxContainer
 var _modal_open: bool = false
 var _modal_close_btn: Button
 var _card_db: CardDB
+var _sodam: Sodam
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,6 +41,7 @@ func _ready() -> void:
 	_refresh_best()
 	if SettingsData != null:
 		SettingsData.apply_text_scale(self)
+	Feel.wire_buttons(self)
 	set_process(true)
 
 func _process(delta: float) -> void:
@@ -237,6 +239,14 @@ func _build_ui() -> void:
 	hint.size = Vector2(1000, 24)
 	add_child(hint)
 
+	# 소담 — 타이틀 왼쪽 아래에서 맞아 주는 견습 마법사
+	_sodam = Sodam.new()
+	_sodam.name = "TitleSodam"
+	_sodam.position = Vector2(78, 318)
+	_sodam.size = Vector2(224, 262)
+	add_child(_sodam)
+	_sodam.set_base_state("idle")
+
 func _refresh_best() -> void:
 	if _best_label == null:
 		return
@@ -253,12 +263,17 @@ func _refresh_best() -> void:
 func _on_start_pressed() -> void:
 	if _modal_open:
 		return
+	if has_node("/root/Transition") and Transition.is_busy():
+		return
+	Feel.sfx(&"menu_confirm")
+	if _sodam != null:
+		_sodam.react("cheer", 0.6)
 	RunState.start_new_run()
 	_go_battle()
 
 func _go_battle() -> void:
 	if has_node("/root/Transition"):
-		get_node("/root/Transition").call("change_scene", SCENE_BATTLE)
+		Transition.change_scene(SCENE_BATTLE)
 	else:
 		get_tree().change_scene_to_file(SCENE_BATTLE)
 
@@ -313,6 +328,9 @@ func _build_modal() -> void:
 func _open_modal(title_text: String, size_px: Vector2) -> void:
 	_modal_open = true
 	_modal_layer.visible = true
+	Feel.sfx(&"panel_open", -6.0)
+	if _sodam != null:
+		_sodam.react("think", 1.2)
 	_modal_card.offset_left = -size_px.x * 0.5
 	_modal_card.offset_right = size_px.x * 0.5
 	_modal_card.offset_top = -size_px.y * 0.5
@@ -330,10 +348,14 @@ func _open_modal(title_text: String, size_px: Vector2) -> void:
 	header.add_child(_modal_close_btn)
 	var sep := HSeparator.new()
 	_modal_box.add_child(sep)
+	Feel.wire_buttons(_modal_box)
 
 func _close_modal() -> void:
+	if not _modal_open:
+		return
 	_modal_open = false
 	_modal_layer.visible = false
+	Feel.sfx(&"panel_close", -6.0)
 
 func _codex_value_text(card: Dictionary) -> String:
 	var kind: String = str(card.get("kind", "shield"))

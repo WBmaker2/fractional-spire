@@ -1,5 +1,29 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.6.0 — 2026-12-17 (Phase 4: 손맛·프레젠테이션)
+
+### 추가
+- 애드온: `saltmire_spark`, `godotx_label_up`, `saltmire_juice`, `pulselite_ui` (+ `shaders/universal_transition.gdshader`, `sounds/spire_theme.mp3`, `sounds/dialogue_blip.ogg`)
+- `scripts/feel.gd` (`Feel` 자동 로드): Spark·LabelUp·Juice·PulseLiteAPI 래퍼 — 카드 사용·완벽/과잉/실패 방어·보스 각성·보상·승리·패배 연출
+- `scripts/audio.gd` (`Audio` 자동 로드): 효과음 재생 풀 + 배경 음악(첫 입력에 시작)
+- `scripts/scene_transition.gd` (`Transition` 자동 로드): 셰이더 와이프 씬 전환(움직임 줄이기 시 짧은 페이드)
+- `scripts/battle_backdrop.gd` (`BattleBackdrop`): 별·달·아치 창·먼 탑·수정·룬 무대 배경(층·각성에 따른 색 변화)
+- `scripts/magic_circle.gd` (`MagicCircle`): 방패 마법진(방패가 쌓일수록 밝아지고 판정 때 번쩍임)
+- `scripts/sodam.gd` (`Sodam`): 견습 마법사 소담 코드 벡터(idle·think·cast·cheer·worry)
+- `sounds/`: 합성 효과음 7종(`card_draw`, `shield_cast`, `perfect`, `over`, `fail`, `awaken`, `hit`)
+
+### 변경
+- `scripts/card_view.gd`: 내부 장식선·값 색 룬 마름모·호버 스케일 들림·힌트/선택 금빛 펄스·그림자 개선
+- `scripts/enemy_view.gd`: 적 3종 코드 벡터(슬라임·골렘·탑지기), 궤도 수정·균형 파편·피격 흔들림·격파 무너짐·각성 연출
+- `scripts/battle.gd`: 카메라 셰이크, 배경·마법진·소담 배치, 카드가 마법진으로 날아가는 연출, `Feel.*` 연출 호출, 보상/결과/패배 오버레이 버튼 `Feel.wire_buttons`·별 팝·테마 색 테두리
+- `scripts/title.gd`: 타이틀에 소담 배치, `Feel` 버튼 사운드·`Transition` 전환
+- `project.godot`: 자동 로드 `Spark`·`GodotxLabelUp`·`Juice`·`PulseLiteUI`·`Audio`·`Feel`·`Transition` 등록, 플러그인 4종 On
+
+### 검증
+- 게이트 grep: `Spark.`·`GodotxLabelUp.`·`Juice.`·`PulseLiteUI.` 직접 호출은 `scripts/feel.gd` 안에만 있음(밖 0건)
+- `bash tests/run_all.sh` → 7개 스위트 484개 통과
+- godot-ai MCP: 타이틀(소담·탑·달), 전투(아치 창·수정·마법진·적 코드 벡터·소담), 카드 사용/완벽 방어 플로팅 텍스트·파티클, 보상 오버레이 희귀도 배지, 골렘(2층), 각성 탑지기(3층) 화면 확인
+
 ## v0.5.0 — 2026-12-17 (Phase 3: 학습 콘텐츠·런 흐름)
 
 ### 추가
