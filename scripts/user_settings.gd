@@ -21,6 +21,7 @@ const DIFFICULTY_HEARTS := {"mastery": 6, "standard": 5, "challenge": 4}
 const DIFFICULTY_HINT_LIMIT := {"mastery": -1, "standard": -1, "challenge": 2}
 
 var reduced_motion: bool = false
+var high_contrast: bool = false
 var text_scale_level: int = DEFAULT_TEXT_LEVEL
 var muted: bool = false
 var hint_progressive: bool = false
@@ -48,6 +49,7 @@ func _on_manager_changed(section: String, _key: String, _value: Variant) -> void
 
 func load_prefs() -> void:
 	reduced_motion = false
+	high_contrast = false
 	text_scale_level = DEFAULT_TEXT_LEVEL
 	muted = false
 	hint_progressive = false
@@ -57,6 +59,7 @@ func load_prefs() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PREFS_PATH) == OK:
 		reduced_motion = bool(cfg.get_value("accessibility", "reduced_motion", false))
+		high_contrast = bool(cfg.get_value("accessibility", "high_contrast", false))
 		text_scale_level = clampi(int(cfg.get_value("accessibility", "text_scale_level", DEFAULT_TEXT_LEVEL)), 0, TEXT_SCALES.size() - 1)
 		hint_progressive = bool(cfg.get_value("accessibility", "hint_progressive", false))
 		show_steps = bool(cfg.get_value("accessibility", "show_steps", true))
@@ -69,6 +72,7 @@ func load_prefs() -> void:
 func save_prefs() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("accessibility", "reduced_motion", reduced_motion)
+	cfg.set_value("accessibility", "high_contrast", high_contrast)
 	cfg.set_value("accessibility", "text_scale_level", text_scale_level)
 	cfg.set_value("accessibility", "hint_progressive", hint_progressive)
 	cfg.set_value("accessibility", "show_steps", show_steps)
@@ -87,6 +91,13 @@ func set_reduced_motion(value: bool) -> void:
 	if reduced_motion == value:
 		return
 	reduced_motion = value
+	save_prefs()
+	changed.emit()
+
+func set_high_contrast(value: bool) -> void:
+	if high_contrast == value:
+		return
+	high_contrast = value
 	save_prefs()
 	changed.emit()
 

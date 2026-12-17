@@ -23,7 +23,9 @@ SettingsManager="*res://addons/settings_menu/SettingsManager.gd"
 DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
 SettingsData="*res://scripts/user_settings.gd"
 OrientationGuard="*res://scripts/orientation_guard.gd"
+HighContrastOverlay="*res://scripts/high_contrast_overlay.gd"
 SaveGame="*res://scripts/save_game.gd"
+BalanceMetrics="*res://scripts/balance_metrics.gd"
 RunState="*res://scripts/run_state.gd"
 Spark="*res://addons/saltmire_spark/spark.gd"
 GodotxLabelUp="*res://addons/godotx_label_up/runtime/godotx_label_up.gd"
@@ -51,7 +53,7 @@ theme/custom_font="res://assets/fonts/NotoSansKR-Regular.ttf"
 
 [internationalization]
 
-locale/translations_pot_files=PackedStringArray("res://dialogues/spire.dialogue")
+locale/translations_pot_files=PackedStringArray("res://dialogues/spire.dialogue", "res://build/release-src/dialogues/spire.dialogue")
 
 [rendering]
 

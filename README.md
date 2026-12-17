@@ -2,7 +2,7 @@
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
 > **배포됨:** https://wbmaker2.github.io/fractional-spire/ (GitHub: https://github.com/WBmaker2/fractional-spire)
-> **현재 상태 (2026-12-17, v1.0.0):** **Phase 0~6 + 개선 로드맵 구현 완료 (사람 플레이테스트만 미실시).** 3개 층 연속 런·힌트·보상·재도전·세이브·도감(16종)에 더해 **손패 슬라이드·연속 클릭 큐·자동 선택, 소담 다시 보기, 일시정지 규칙 요약·현재 덱 보기, 세로 화면 안내, 정확한 힌트(최대 방패·부족분·최소 초과 경고·통분/비교 보조 줄·단계별 힌트), 통분 과정 보기·읽어 주기(TTS), 난이도(수련·표준·도전), 오늘의 탑(날짜 시드), 보스 2페 첫 시도 전이 기록, 도감 미리보기·통분 상세, 보상 토스트, PWA 오프라인 실행, UI 회귀 테스트, GitHub Actions CI/CD** 를 구현했다. 웹 빌드: `build/web/` (index.pck **1.19 MB**, gzip 전체 **10.18 MB**). ego-browser에서 최종 빌드의 마우스·키보드 흐름, 1280×720·600×900 세로 회전 안내, 오프라인 새로고침을 확인했다. 자동 테스트 **11개 스위트 666개** 통과. 증거: [docs/final-evidence.md](docs/final-evidence.md) · 개선 증거: [docs/screenshots/improvements/](docs/screenshots/improvements/) · 구조: [docs/architecture.md](docs/architecture.md) · 교사 안내: [docs/teacher-guide.md](docs/teacher-guide.md) · **AI 초등 5학년 페르소나 테스트**([docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md))에서 찾은 문제도 수정·재검증. **남은 일: 실제 학생 3~5명 플레이테스트·실제 태블릿 터치·소리/TTS 청취**(미실시).
+> **현재 상태 (2026-12-17, v1.1.0):** **Phase 0~6 + 개선 로드맵 + 후속 선택 과제 구현 완료 (사람 플레이테스트·실제 학생 데이터 수집은 미실시).** 3개 층 연속 런·힌트·보상·재도전·세이브·도감(16종)에 더해 **손패 슬라이드·연속 클릭 큐·자동 선택, 소담 다시 보기, 일시정지 규칙 요약·현재 덱 보기, 세로 화면 안내, 정확한 힌트(최대 방패·부족분·최소 초과 경고·통분/비교 보조 줄·단계별 힌트), 통분 과정 보기·읽어 주기(TTS), 난이도(수련·표준·도전), 오늘의 탑(날짜 시드), 보스 2페 첫 시도 전이 기록, 도감 미리보기·통분 상세, 보상 토스트, PWA 오프라인 실행, 고대비 테마, 보상 첫 획득 카드 소담 안내, 로컬 학습 기록·내보내기·밸런스 리포트 도구, 전투 화면 컴포넌트 분리, UI 회귀 테스트, GitHub Actions CI/CD** 를 구현했다. 웹 빌드: `build/web/` (index.pck **1.24 MB**, gzip 전체 **10.22 MB**). ego-browser에서 최종 빌드의 마우스·키보드 흐름, 1280×720·600×900 세로 회전 안내, 오프라인 새로고침, 고대비 테마를 확인했다. 자동 테스트 **12개 스위트 713개** 통과. 증거: [docs/final-evidence.md](docs/final-evidence.md) · 개선 증거: [docs/screenshots/improvements/](docs/screenshots/improvements/) · 후속 증거: [docs/screenshots/followup/](docs/screenshots/followup/) · 구조: [docs/architecture.md](docs/architecture.md) · 교사 안내: [docs/teacher-guide.md](docs/teacher-guide.md) · 밸런스 데이터: [docs/balance-data-guide.md](docs/balance-data-guide.md) · **AI 초등 5학년 페르소나 테스트**([docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md))에서 찾은 문제도 수정·재검증. **남은 일: 실제 학생 3~5명 플레이테스트·실제 학생 데이터 수집 후 밸런스 수치 조정·실제 태블릿 터치·소리/TTS 청취**(미실시).
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
 ---
@@ -65,15 +65,16 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_save_game.gd
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_run_flow.gd
 
-# 7) 대화(.dialogue) 리소스·설정 저장 테스트 (24 + 24개)
+# 7) 대화(.dialogue) 리소스·설정 저장 테스트 (24 + 25개)
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_dialogue.gd
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_prefs.gd
 
-# 7b) 개선 규칙·상태 테스트 (57개) + 전투 UI 회귀 테스트 (54개)
+# 7b) 개선 규칙·상태(64개) + 로컬 밸런스 통계(26개) + 전투 UI 회귀(67개)
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_improvements.gd
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_balance_metrics.gd
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_ui_regression.gd
 
-# 8) 전체 테스트 한 번에 실행 (11개 스위트, 666개 검사 · GODOT_BIN으로 Godot 경로 지정 가능)
+# 8) 전체 테스트 한 번에 실행 (12개 스위트, 713개 검사 · GODOT_BIN으로 Godot 경로 지정 가능)
 bash tests/run_all.sh
 
 # 9) 웹 빌드 → build/web/ (Godot 4.8 Web, 스레드 없음 · 글꼴 서브셋 · PWA manifest/sw · 크기 리포트)
@@ -84,10 +85,13 @@ cd build/web && python3 -m http.server 8765 --bind 127.0.0.1
 
 # 11) ego-browser 웹 스모크(타이틀→도감→전투 시작 스크린샷)
 bash tools/qa_smoke.sh http://127.0.0.1:8765/
+
+# 12) 실제 학생 데이터(기기 로컬 내보내기 JSON) 밸런스 리포트
+python3 tools/balance_report.py metrics/*.json
 ```
 
 - 게임 조작: `Enter`(타이틀 시작·선택 카드 내기) · `←→`/`A·D` 카드 선택 · `1~9` 카드 사용 · `E` 턴 종료 · `H` 힌트(10초 idle 자동 힌트도 있음, 도전 모드는 힌트 2회·자동 힌트 없음) · `R` 이 층 다시 도전/한 판 더 · `Esc` 일시정지·모달 닫기 · `M` 음소거. 마우스/터치로 카드·버튼 클릭, 소담 클릭으로 마지막 설명 다시 보기, 말풍선 클릭으로 닫기.
-- **v1.0.0 기능 요약:** 타이틀에서 난이도(수련·표준·도전)·오늘의 탑 선택, 분수 도감 16종(잠금 안내·카드 미리보기·분수 합 통분 상세), 설정에서 힌트 방식(바로 답/단계별)·통분 과정 보기·읽어 주기(TTS), 일시정지에서 규칙 요약·현재 덱 보기, 세로 화면 회전 안내, 보상 "덱에 추가!" 토스트, PWA 오프라인 실행. 전체 구조는 [docs/architecture.md](docs/architecture.md), 교실 활용은 [docs/teacher-guide.md](docs/teacher-guide.md)를 보세요.
+- **v1.0.0~v1.1.0 기능 요약:** 타이틀에서 난이도(수련·표준·도전)·오늘의 탑 선택, 분수 도감 16종(잠금 안내·카드 미리보기·분수 합 통분 상세), 설정에서 **고대비 테마**·힌트 방식(바로 답/단계별)·통분 과정 보기·읽어 주기(TTS)·**학습 기록 보기·내보내기**, 일시정지에서 규칙 요약·현재 덱 보기, 세로 화면 회전 안내, 보상 "덱에 추가!" 토스트·**처음 얻은 오라/드로우 카드 소담 안내**, PWA 오프라인 실행, 전투 화면 컴포넌트 분리(BattleController+HUD·손패·대화·오버레이·일시정지). 전체 구조는 [docs/architecture.md](docs/architecture.md), 교실 활용은 [docs/teacher-guide.md](docs/teacher-guide.md), 밸런스 데이터 절차는 [docs/balance-data-guide.md](docs/balance-data-guide.md)를 보세요.
 - F5(메인 씬)는 `scenes/title.tscn`입니다. 타이틀에서 "탑에 오르기"로 시작합니다.
 - 구현 진행 기록은 [docs/UPDATELOG.md](docs/UPDATELOG.md), Phase 3 검증은 [docs/phase3-gate.md](docs/phase3-gate.md), 밸런스는 [docs/balance-sim.md](docs/balance-sim.md), 최종 QA·증거는 [docs/final-evidence.md](docs/final-evidence.md), 구현 계획·검증은 [docs/improvement-plan.md](docs/improvement-plan.md)를 보세요.
 - **배포:** https://wbmaker2.github.io/fractional-spire/ — `main` 브랜치(소스)와 `gh-pages` 브랜치(웹 빌드)로 구성. 로컬 재배포는 `./tools/deploy_pages.sh` 실행 후 GitHub Pages 빌드 완료를 확인합니다. GitHub Actions: `.github/workflows/ci.yml`(푸시 시 headless 테스트), `.github/workflows/deploy.yml`(수동 빌드→Pages).
@@ -115,7 +119,8 @@ bash tools/qa_smoke.sh http://127.0.0.1:8765/
 | [improvement-roadmap.md](docs/improvement-roadmap.md) | 남은 개선 후보 해결안·0~3순위 로드맵·발전 방향·성공 지표·구현 현황 | 다음 작업 계획 |
 | [improvement-plan.md](docs/improvement-plan.md) | v1.0.0 개선 로드맵 구현 계획(WP1~WP12)·수용 기준·검증 체크리스트·구현 완료 메모 | 구현·검증할 때 |
 | [architecture.md](docs/architecture.md) | 자동 로드·데이터·순수 규칙·전투 흐름·손패/힌트/일시정지 구조·세이브 v2·PWA·테스트 구조 | 코드 구조 파악 |
-| [teacher-guide.md](docs/teacher-guide.md) | 교사용 5분 도입 안내·칠판 질문 3개·난이도/오늘의 탑 활용·관찰 포인트 | 수업에 쓸 때 |
+| [teacher-guide.md](docs/teacher-guide.md) | 교사용 5분 도입 안내·칠판 질문 3개·난이도/오늘의 탑 활용·관찰 포인트·학습 기록 내보내기 | 수업에 쓸 때 |
+| [balance-data-guide.md](docs/balance-data-guide.md) | 기기 로컬 익명 통계 수집·내보내기·`balance_report.py` 리포트·점검 기준·조정 절차 (실제 학생 데이터 수집 후 사용) | 밸런스 조정할 때 |
 | [UPDATELOG.md](docs/UPDATELOG.md) | 이 프로젝트의 업데이트 내역 | 변경할 때마다 |
 
 참고 문서(프로젝트 밖):

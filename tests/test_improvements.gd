@@ -38,6 +38,7 @@ func _init() -> void:
 	_test_conversion_and_gap()
 	_test_difficulty_daily()
 	_test_phase2_and_retry_snapshot()
+	_test_reward_tip()
 	_test_v11_cards()
 	print("passed=%d failed=%d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -177,6 +178,31 @@ func _test_phase2_and_retry_snapshot() -> void:
 	r.hearts = 4
 	var fin: Dictionary = r.record_final_clear()
 	check(int(fin.get("phase2_first_try_success", -1)) == 1 and int(fin.get("phase2_first_try_total", -1)) == 2, "최종 결과에 2페 첫 시도 1/2 포함")
+	r.free()
+
+func _test_reward_tip() -> void:
+	var r = RUN_SCRIPT.new()
+	r.ensure_dbs()
+	r.start_new_run(321, "standard")
+	# 수호 카드 보상은 첫 턴 설명 대상이 아님
+	r.pending_rewards.clear()
+	r.pending_rewards.append("r_eighth")
+	check(r.choose_reward("r_eighth") == true and r.pending_card_tip.is_empty(), "수호 카드 보상은 소담 카드 설명 예약 없음")
+	# 처음 얻은 오라 카드 → 다음 층 첫 턴 설명 예약
+	r.pending_rewards.clear()
+	r.pending_rewards.append("r_double")
+	check(r.choose_reward("r_double") == true and r.pending_card_tip == "r_double", "오라 카드 첫 획득 → pending_card_tip 예약")
+	r.advance_to_next_floor()
+	check(str(r.floor_snapshot.get("pending_card_tip", "")) == "r_double", "층 스냅샷에 pending_card_tip 포함")
+	var taken: String = r.take_pending_card_tip()
+	check(taken == "r_double" and r.pending_card_tip.is_empty(), "take_pending_card_tip: 한 번 꺼내면 비움")
+	check(r.take_pending_card_tip() == "", "예약 없으면 빈 문자열")
+	r.retry_floor()
+	check(r.pending_card_tip == "r_double", "재도전: 스냅샷의 카드 설명 예약 복원")
+	# 드로우 카드 첫 획득도 예약
+	r.pending_rewards.clear()
+	r.pending_rewards.append("r_twin_runes")
+	check(r.choose_reward("r_twin_runes") == true and r.pending_card_tip == "r_twin_runes", "드로우 카드 첫 획득 → pending_card_tip 예약")
 	r.free()
 
 func _test_v11_cards() -> void:

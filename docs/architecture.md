@@ -36,7 +36,9 @@
 | `DialogueManager` | `addons/dialogue_manager` | `dialogues/spire.dialogue` 큐 대사 로드 |
 | `SettingsData` | `scripts/user_settings.gd` | 움직임 줄이기·글자 크기 3단계·음소거·**힌트 방식**·**통분 과정 보기**·**읽어 주기(TTS)**·**난이도** (`user://fractional_spire_prefs.cfg`) |
 | `OrientationGuard` | `scripts/orientation_guard.gd` | 세로 비율이면 "가로로 돌려 주세요" 안내(CanvasLayer 100)를 띄우고 `get_tree().paused`로 일시정지, 가로로 돌리면 해제 |
+| `HighContrastOverlay` | `scripts/high_contrast_overlay.gd` + `shaders/high_contrast.gdshader` | CanvasLayer 90. `BackBufferCopy`+후처리 셰이더로 고대비 테마(명암·채도 강화)를 켜고 끔 |
 | `SaveGame` | `scripts/save_game.gd` | v2 JSON 저장/복원·v1 이전·손상 필드별 복구·`mode_clears`·`daily_best`·`phase2_first_try_*` |
+| `BalanceMetrics` | `scripts/balance_metrics.gd` | 기기 로컬 전용 익명 학습·밸런스 집계(`user://fractional_spire_metrics.json`). 런·층·판정·의도·힌트·2페 첫 시도·보상 제시/선택·카드 사용, 요약·JSON 내보내기. 서버 전송 없음 |
 | `RunState` | `scripts/run_state.gd` | 런 상태·층 스냅샷·보상·난이도별 하트/힌트·오늘의 탑 시드·보스 2페 첫 시도 기록 |
 | `Feel` | `scripts/feel.gd` | 연출 래퍼(파티클·플로팅 텍스트·흔들림·효과음·`clear_pops()`·`speak()` TTS) |
 | `Audio` | `scripts/audio.gd` | 효과음 재생·배경 음악 루프 |
@@ -85,7 +87,20 @@
 - **분수 도감 모달:** 도감 16종(8열 2행), 잠금 안내 문구, 보유 카드 클릭 → 큰 카드 미리보기, 발견한 분수 합 버튼 클릭 → 합 상세 + 통분 과정.
 - 설정·크레딧·업데이트 내역 오버레이. `Esc`로 모달 닫기, `Enter`로 시작(모달/오버레이 열림 중에는 무시).
 
-### 4.2 전투 (`scripts/battle.gd`)
+### 4.2 전투 (`scripts/battle.gd` = BattleController + UI 컴포넌트)
+
+`battle.gd`는 규칙 연결·상태·입력·힌트·런 흐름만 담당하고, 화면은 신호로 연결된 5개 컴포넌트로 분리했다.
+
+| 컴포넌트 | 스크립트 | 책임 |
+| --- | --- | --- |
+| 컨트롤러 | `scripts/battle.gd` | 전투 상태 공개 변수, 턴/카드/힌트/승패/보상 흐름, 키보드 입력, RunState·SaveGame·BalanceMetrics 연결 |
+| `BattleHud` | `scripts/battle_hud.gd` | 카메라·배경·마법진·적·HUD(층/난이도/하트/마력/더미)·방패 패널·피드백·전투 기록·턴 종료/힌트/다시 도전 버튼, 고대비 피드백 스타일 |
+| `BattleHandView` | `scripts/battle_hand_view.gd` | 손패 카드 뷰를 uid로 재사용한 수동 배치, 0.16초 슬라이드, 이동 중 클릭 큐(0.175초), 카드 사각형 제공. 카드 클릭은 `card_requested(hand_index)` 신호 |
+| `BattleDialogue` | `scripts/battle_dialogue.gd` | 층 시작·각성 배너, 소담 말풍선(타자기·블립·클릭 닫기·다시 보기), 보상 첫 획득 카드 한 줄 설명. `DialogueManager` 대사 + 내장 fallback |
+| `BattleOverlays` | `scripts/battle_overlays.gd` | 보상·최종 결과·패배·간단 종료 오버레이, 보상 카드 선택 신호, "덱에 추가!" 토스트, `trigger_primary_action()` |
+| `BattlePauseMenu` | `scripts/battle_pause_menu.gd` | 일시정지 메뉴, 규칙 요약·현재 덱 보기 정보 패널, Esc 계층 처리, 신호(재도전·설정·타이틀·닫힘·정보 요청) |
+
+컨트롤러가 소유한 공개 상태(`floor_num`, `hand`, `energy`, `hearts`, `outcome`, `balance`, `shield`, `current_intent` 등)와 `request_play_card`·`request_end_turn`·`request_hint`·`start_battle` API는 그대로이며, `ui` 노드는 `battle.hud`·`battle.hand_view`·`battle.dialogue`·`battle.overlays`·`battle.pause_menu`로 접근한다.
 
 ```
 start_battle → _start_player_turn(true)
@@ -105,7 +120,9 @@ start_battle → _start_player_turn(true)
     └─ 다음 턴: 손패 버리기 → 페이즈/사이클 갱신 → _ending_turn=false → _refresh_all()
 ```
 
-**손패 수동 배치(Hand):** `_hand_box`는 `Control`. 카드마다 고유 `hand_uid`를 두고 `_hand_views`(순서)와 `_hand_uids`(병렬)를 유지한다. 카드를 내면 빠진 카드만 즉시 분리하고 남은 카드는 0.16초 슬라이드 트윈으로 제자리 이동한다. 이동 중 카드를 누르면 `_queued_card_index`에 저장했다가 0.175초 뒤 그 인덱스로 처리한다. 움직임 줄이기면 즉시 이동한다. 새 카드는 아래에서 살짝 떠오르며 들어온다.
+**손패 수동 배치(BattleHandView):** `BattleHandView`는 `Control`. 카드마다 고유 `hand_uid`를 두고 `views`(순서)와 `hand_uids`(병렬)를 유지한다. 카드를 내면 빠진 카드만 즉시 분리하고 남은 카드는 0.16초 슬라이드 트윈으로 제자리 이동한다. 이동 중 카드를 누르면 `queued_index`에 저장했다가 0.175초 뒤 그 인덱스로 `card_requested`를 보낸다. 움직임 줄이기면 즉시 이동한다. 새 카드는 아래에서 살짝 떠오르며 들어온다.
+
+**보상 첫 획득 카드 안내:** `RunState.choose_reward()`가 처음 얻은 오라·드로우 카드를 `pending_card_tip`에 예약한다(층 스냅샷에 포함되어 재도전 시에도 유지). 다음 층 첫 턴이 시작되면 컨트롤러가 2.9초 뒤(일시정지·오버레이 중이면 미룸) `take_pending_card_tip()`으로 꺼내 `BattleDialogue.show_reward_tip(card)`로 소담 한 줄 설명을 띄운다. 표시한 문구는 `last_speech_text`에 남아 소담 클릭으로 다시 볼 수 있다.
 
 **힌트:** `request_hint(explain, auto)`
 - 도전 모드는 힌트 2회 제한(자동 힌트 없음). `RunState.use_hint()`가 차감하고 HUD 버튼이 `힌트 (H) N/2`로 표시되며 0이면 비활성.
@@ -113,9 +130,9 @@ start_battle → _start_player_turn(true)
 - `none`: `max_shield`·`shortfall`로 "최대 X, Y 부족 + 하트 1개를 잃게 되니 턴을 넘겨도 괜찮아요" 안내.
 - `min_over`: "최소 초과 … 지금 내면 다음 공격에 …가 더해져요" 경고 + 통분 줄.
 
-**일시정지:** `PauseLayer`(계속하기·규칙 요약·현재 덱 보기·이 층 다시 도전·설정·타이틀로)와 그 위 `PauseInfoLayer`(RichTextLabel BBCode). `Esc`는 정보 패널 → 일시정지 → 게임 순으로 닫는다.
+**일시정지:** `BattlePauseMenu`가 `PauseLayer`(계속하기·규칙 요약·현재 덱 보기·이 층 다시 도전·설정·타이틀로)와 그 위 `PauseInfoLayer`(RichTextLabel BBCode)를 소유한다. `Esc`는 정보 패널 → 일시정지 → 게임 순으로 닫고, 버튼 동작은 신호로 컨트롤러에 전달한다.
 
-**소담 다시 보기:** `Sodam.clicked` 시그널. 마지막 대사 텍스트(`_last_speech_text`)를 말풍선에 다시 타자기로 표시하고, 말풍선을 클릭하면 닫힌다. 아직 대사가 없으면 힌트 사용법을 안내한다.
+**소담 다시 보기:** `Sodam.clicked` 시그널. `BattleDialogue.replay_last_speech()`가 마지막 대사(`last_speech_text`)를 말풍선에 다시 타자기로 표시하고, 말풍선을 클릭하면 닫힌다. 아직 대사가 없으면 힌트 사용법을 안내한다.
 
 **보상:** 승리 후 0.62초(움직임 줄이기 0.15초) 연출 뒤 `Feel.clear_pops()` → 보상 3장. 카드 선택 시 `Feel.reward_pick(..., show_pop=false)`로 소리·파티클만 내고 하단 토스트 "덱에 추가! — {이름}"을 0.85초 보여 준 뒤 다음 층으로 전환.
 
@@ -129,7 +146,8 @@ start_battle → _start_player_turn(true)
 
 ## 5. 접근성·성능
 
-- 설정: 볼륨 3종·음소거, 움직임 줄이기, 글자 크기 3단계, 힌트 방식(바로 답/단계별), 통분 과정 보기, 읽어 주기(웹 음성 합성 ko-KR), 전체 화면·VSync.
+- 설정: 볼륨 3종·음소거, 움직임 줄이기, **고대비 테마**, 글자 크기 3단계, 힌트 방식(바로 답/단계별), 통분 과정 보기, 읽어 주기(웹 음성 합성 ko-KR), 전체 화면·VSync, **학습 기록 보기·JSON 내보내기**.
+- **고대비 테마:** `SettingsData.high_contrast`가 켜지면 `HighContrastOverlay`(CanvasLayer 90)의 후처리 셰이더가 명암·채도를 높이고, `CardView`는 흰 카드·검정 글자·굵은 테두리·진한 아이콘의 고대비 팔레트로 그리며, `BattleHud` 피드백은 외곽선을 9px로 강화한다. 설정 변경 시 `SettingsData.changed`로 즉시 반영된다.
 - 키보드: `Enter` 시작/카드, `←→`·`A/D` 선택, `1~9`·`0`, `E` 턴 종료, `H` 힌트, `R` 재도전/한 판 더, `Esc` 일시정지/닫기, `M` 음소거. 마우스·터치(`InputEventScreenTouch`) 모두 지원.
 - 움직임 줄이기: 파티클·흔들림·히트스톱·플로팅 텍스트·타자기·호버 들림을 끄고, `EnemyView`·`BattleBackdrop`·`MagicCircle`·`Sodam`·타이틀 배경·카드 펄스는 매 프레임 `queue_redraw`를 멈추고 상태 변경/설정 변경 때만 다시 그린다.
 - `Feel.speak(text)`: `SettingsData.tts_enabled`이고 웹일 때만 `speechSynthesis` 호출(ko-KR). 데스크톱·미지원 브라우저에서는 무동작.
@@ -162,18 +180,17 @@ start_battle → _start_player_turn(true)
 | `test_dialogue` | `.dialogue` 큐 7종 |
 | `test_prefs` | 설정 저장·기본값·난이도/학습 옵션 |
 | `test_improvements` | `max_shield`·`conversion_line`·`explain_gap`·난이도/힌트 제한/오늘의 탑/전이/신규 카드 |
-| `test_ui_regression` | Battle 씬을 실제로 띄워 손패 슬라이드·큐 클릭·턴 종료 후 버튼 활성·힌트 문구·오버레이 지연·일시정지 규칙/덱·토스트·도전 모드 힌트 제한 |
+| `test_balance_metrics` | 로컬 통계 기록·요약·JSON 내보내기·손상/버전 복구 |
+| `test_ui_regression` | Battle 씬을 실제로 띄워 컴포넌트 분리·고대비 오버레이·손패 슬라이드·큐 클릭·턴 종료 후 버튼 활성·힌트 문구·오버레이 지연·일시정지 규칙/덱·토스트·도전 모드 힌트 제한·보상 첫 획득 카드 안내·로컬 통계 기록 |
 
-실행: `bash tests/run_all.sh` (`GODOT_BIN` 환경변수로 Godot 경로 지정 가능).
+실행: `bash tests/run_all.sh` (`GODOT_BIN` 환경변수로 Godot 경로 지정 가능). 총 12개 스위트.
+
+### 7.1 밸런스 데이터 파이프라인
+
+`BalanceMetrics` → (설정 화면 요약·JSON 내보내기) → 교사가 파일 수집 → `tools/balance_report.py`(의도 실패율·과잉률, 카드 선택률, 2페 첫 시도, 임계값 점검 후보) → 가설·최소 변경 → 자동 테스트·시뮬레이션 재검증. 자세한 기준과 절차는 [balance-data-guide.md](balance-data-guide.md). 실제 학생 데이터가 없으면 수치를 바꾸지 않는다(현재 미실시).
 
 ---
 
-## 8. 후속 구조 분리 제안
+## 8. 구조 분리 현황
 
-`battle.gd`는 전투 규칙 호출·연출·손패 레이아웃·오버레이·일시정지·대화·토스트가 한 파일에 남아 있다(약 2,300줄). 규칙은 이미 `BattleRules`로 분리되어 있으므로, UI 회귀 테스트(`test_ui_regression`)를 안전망으로 두고 다음 순서로 나누는 것을 권장한다.
-
-1. `BattleController`(상태·BattleRules·RunState 연결)
-2. `HandView`(수동 배치·슬라이드·큐 클릭)
-3. `BattleHUD`(상단 HUD·방패 패널·피드백 라벨)
-4. `BattleOverlays`(보상·결과·패배·토스트)
-5. `PauseMenu` / `BattleDialogue`(배너·말풍선·소담)
+`battle.gd`(약 2,181줄)를 컨트롤러(1,207줄)와 5개 UI 컴포넌트(`BattleHud` 314줄·`BattleHandView` 168줄·`BattleDialogue` 290줄·`BattleOverlays` 319줄·`BattlePauseMenu` 258줄)로 분리했다. 남은 컨트롤러에는 규칙 호출·턴/런 흐름·힌트 문구·패배 요약이 있으며, 힌트 문구 포맷터와 패배 요약 빌더를 별도 순수 모듈로 더 뺄 수 있다. UI 회귀 테스트(`tests/test_ui_regression.gd`)가 컴포넌트 경계와 기존 동작을 함께 검증한다.

@@ -1,5 +1,25 @@
 # 변경 이력 (CHANGELOG)
 
+## v1.1.0 — 2026-12-17 (후속 선택 과제: 고대비·전투 화면 분리·보상 카드 안내·로컬 밸런스 기록)
+
+### 추가·개선
+- **고대비 테마** (`scripts/high_contrast_overlay.gd`, `shaders/high_contrast.gdshader`, `scripts/user_settings.gd`, `scripts/settings_panel.gd`, `scripts/card_view.gd`, `scripts/battle_hud.gd`, `project.godot`): 설정에 `고대비 테마`(저장·기본값 복원), 화면 후처리 셰이더(명암·채도 강화), 카드 고대비 팔레트(흰 카드·검정 글자·굵은 테두리·진한 종류 라벨/아이콘), 피드백 외곽선 9px
+- **`battle.gd` 전면 분리** (`scripts/battle.gd` + 신규 `battle_hud.gd`·`battle_hand_view.gd`·`battle_dialogue.gd`·`battle_overlays.gd`·`battle_pause_menu.gd`): 컨트롤러는 규칙·상태·입력·힌트·런 흐름만 담당하고(2,181줄 → 1,207줄), 무대/HUD·손패·대화·오버레이·일시정지는 신호로 연결된 컴포넌트로 분리
+- **보상 첫 획득 카드 소담 안내** (`scripts/run_state.gd`, `scripts/battle_dialogue.gd`, `scripts/battle.gd`): 처음 얻은 오라·드로우 카드를 `pending_card_tip`에 예약(층 스냅샷 포함), 다음 층 첫 턴에 카드별 한 줄 설명(×2/×3, 드로우 장수·비용)을 말풍선으로 표시·소담 클릭으로 다시 보기
+- **로컬 학습·밸런스 기록** (`scripts/balance_metrics.gd` 자동 로드, `scripts/settings_panel.gd`, `scripts/run_state.gd`, `scripts/battle.gd`, `project.godot`): 기기 로컬 익명 집계(런·난이도·층·판정·의도·힌트·2페 첫 시도·보상 제시/선택·카드 사용), 설정의 `학습 기록 보기 · 내보내기` 팝업(요약·JSON 다운로드), 서버 전송 없음
+- **밸런스 리포트 도구** (`tools/balance_report.py`, `docs/balance-data-guide.md`): 여러 기기 JSON을 합쳐 요약·의도별 실패/과잉률·카드 선택률·2페 첫 시도율·임계값 점검 후보 생성. **실제 학생 데이터 0건이라 수치 조정은 보류(미실시)**
+- **테스트** (`tests/test_balance_metrics.gd` 신규 26개, `tests/test_ui_regression.gd` 확장 67개, `tests/test_improvements.gd` 확장 64개, `tests/test_prefs.gd` 확장 25개, `tests/run_all.sh` 12개 스위트): 분리된 컴포넌트·고대비 오버레이·보상 카드 팁·로컬 통계·내보내기 검증
+- **문서** (`docs/teacher-guide.md`, `docs/balance-data-guide.md`, `docs/architecture.md`, `docs/improvement-plan.md`, `docs/improvement-roadmap.md`, `docs/PLAYTEST_RESULTS.md`, `docs/final-evidence.md`, `docs/balance-sim.md`, `docs/learning-loop-contract.md`, `data/updates.json`, `README.md`), 증거 스크린샷 `docs/screenshots/followup/` 5장
+
+### 검증·배포
+- `bash tests/run_all.sh` → 12개 스위트 713개 통과
+- godot-ai MCP `project_run`·`game_eval`로 고대비 오버레이 on/off·컴포넌트 5종·일시정지 규칙 확인
+- ego-browser 최종 로컬 빌드에서 고대비 테마 설정/전투/보상, 학습 기록 팝업, 리팩터링 후 고정 시드 1층 리플레이 확인
+- `tools/balance_report.py` 샘플 JSON 리포트 생성 확인
+- 웹 빌드 `index.pck` 1.24 MB(1,266.2 KB), 전체 gzip 10.22 MB(예산 이내)
+- 재배포: https://wbmaker2.github.io/fractional-spire/ (Pages `built`, `index.pck` 1.24 MB 정상 제공, GitHub Actions CI·배포 워크플로 확인)
+- 실제 학생 3~5명 플레이테스트·실제 학생 데이터 수집·수치 조정·태블릿 터치·소리/TTS 귀 확인은 미실시
+
 ## v1.0.0 — 2026-12-17 (개선 로드맵 전면 구현: 손패·힌트·도감·난이도·오늘의 탑·PWA)
 
 ### 추가·개선

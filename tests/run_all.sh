@@ -16,6 +16,7 @@ tests=(
   test_dialogue
   test_prefs
   test_improvements
+  test_balance_metrics
   test_ui_regression
 )
 fail=0

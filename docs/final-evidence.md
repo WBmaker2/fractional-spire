@@ -1,7 +1,8 @@
 # 최종 증거 정리 — 분수 마법 카드 배틀: 균형의 탑 (Phase 6)
 
-> 정리일: 2026-12-17 · 대상 빌드: `build/web/` (Godot 4.8 stable, WebGL2 / 스레드 없음) — **개선 로드맵(v1.0.0) 구현 반영**
-> 스크린샷: [`docs/screenshots/`](screenshots/) · 개선 증거: [`docs/screenshots/improvements/`](screenshots/improvements/) · 플레이테스트 상태: [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md) (사람 플레이테스트는 **미실시**)
+> 정리일: 2026-12-17 · 대상 빌드: `build/web/` (Godot 4.8 stable, WebGL2 / 스레드 없음) — **개선 로드맵(v1.0.0) + 후속 선택 과제(v1.1.0) 반영**
+> 스크린샷: [`docs/screenshots/`](screenshots/) · 개선 증거: [`docs/screenshots/improvements/`](screenshots/improvements/) · 후속 과제 증거: [`docs/screenshots/followup/`](screenshots/followup/) · 플레이테스트 상태: [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md) (사람 플레이테스트는 **미실시**)
+> 밸런스 데이터: [balance-data-guide.md](balance-data-guide.md) (로컬 익명 통계 수집·리포트 도구 구현, 실제 학생 데이터 0건으로 수치 조정은 보류)
 > 구조: [architecture.md](architecture.md) · 교사 안내: [teacher-guide.md](teacher-guide.md) · 구현 계획/검증: [improvement-plan.md](improvement-plan.md)
 
 ---
@@ -20,11 +21,11 @@ python3 tools/build_web.py
 
 | 파일 | 크기 | gzip |
 | --- | ---: | ---: |
-| `index.pck` | **1,220.5 KB (1.19 MB)** — 목표 3 MB 이하 ✓ (v1.0.0 최종 빌드, GitHub Actions 배포 워크플로로 게시) | 1.03 MB |
+| `index.pck` | **1,266.2 KB (1.24 MB)** — 목표 3 MB 이하 ✓ (v1.1.0 최종 빌드, GitHub Actions 배포 워크플로로 게시) | 1.08 MB |
 | `index.wasm` | 31,262.1 KB | 9.08 MB |
 | `index.js` | 276.2 KB | 0.07 MB |
 | `index.html`·PWA(`sw.js`·manifest) 외 아이콘·워클릿·라이선스 | ~73 KB | — |
-| **전체** | **32.05 MB** | **10.18 MB** — 목표 10.5 MB 이하 ✓ |
+| **전체** | **32.10 MB** | **10.22 MB** — 목표 10.5 MB 이하 ✓ |
 
 - 빌드 로그에서 스크립트 파싱 오류 0건 (Dialogue Manager `test_scene.tscn`의 UID 경고만 있고 빌드·실행에 영향 없음).
 - 글꼴 서브셋: `build/glyphs.txt` 기준 게임에 쓰인 한글·기호만 포함(Noto Sans KR 9.9 MB → 서브셋).
@@ -49,6 +50,7 @@ cd build/web && python3 -m http.server 8765 --bind 127.0.0.1
 - 최종 결과 화면: **★★☆**, 남은 수정 심장 4/5, 완벽 방어 9회 · 과잉 방어 0회 · 방어 실패 1회, 클리어 턴 10 · 힌트 0회, 소담 대사, "새 최고 기록!", "한 판 더 (R)" 펄스, "타이틀로" — 시뮬레이션(`replay_record.gd`: victory, hearts 4, perfect 9, over 0, under 1, turns 10)과 일치.
 - 스크린샷: `title_1280x720.png`, `floor1_banner_1280x720.png`, `floor1_slime_1280x720.png`, `perfect_defense_1280x720.png`, `reward_1280x720.png`, `floor2_banner_1280x720.png`, `floor2_golem_1280x720.png`, `reward_floor2_1280x720.png`, `floor3_boss_1280x720.png`, `boss_awaken_1280x720.png`, `result_1280x720.png`.
 - **v1.0.0 추가 검증(로컬 최종 빌드, ego-browser):** 타이틀 난이도 순환·오늘의 탑 토글, 도감 16칸·잠금 안내·카드 미리보기·분수 합 통분 상세, 설정 새 옵션 3종, 도전 모드 시작(하트 4/5·힌트 2/2)·힌트 버튼(2/2→1/2)·통분 줄, 마우스 카드 클릭·손패 슬라이드·자동 선택, 과잉 방어 비교 줄·첫 과잉 말풍선·소담 클릭 재표시·말풍선 닫기, 일시정지 규칙 요약(스크롤 없이 5개)·현재 덱 보기, 고정 시드 1층 리플레이 → 보상 오버레이(새 1/8 카드 포함) → "덱에 추가!" 토스트 → 2층, 600×900 세로 회전 안내·복귀, 서비스 워커 캐시 후 **오프라인 새로고침으로 타이틀 실행** 확인. 증거: `docs/screenshots/improvements/` 14장. godot-ai MCP `project_run`·`game_eval`로 타이틀·전투 실행과 난이도/도감/미리보기/합 상세/일시정지/토스트 평가도 확인했다.
+- **v1.1.0 후속 과제 검증:** 설정의 **고대비 테마** 켜기/끄기와 고대비 전투·보상 화면(`docs/screenshots/followup/`), 설정의 **학습 기록 보기·내보내기** 팝업, 분리된 전투 컴포넌트(`hud`·`hand_view`·`dialogue`·`overlays`·`pause_menu`)로 고정 시드 1층 리플레이→보상 오버레이 재확인, godot-ai MCP `game_eval`로 고대비 오버레이 on/off·컴포넌트 5종·일시정지 규칙 확인. `tools/balance_report.py`는 샘플 JSON으로 의도·카드·2페 지표·점검 후보 리포트 생성을 확인했다. 실제 학생 데이터는 0건이므로 수치 조정은 하지 않았다.
 
 ### 2.2 화면 크기·비율 대응
 
@@ -78,6 +80,7 @@ cd build/web && python3 -m http.server 8765 --bind 127.0.0.1
 | 설정의 게임 안내 문구가 오른쪽 열과 겹침 / 규칙 요약 마지막 줄이 잘림 | 고정 폭 라벨 오버플로, 정보 카드 높이 부족 | 안내 문구 축약, 정보 카드 높이 580·스크롤 420으로 확대 |
 | 보상 선택 시 큰 플로팅 텍스트가 카드 이름을 덮음 | `Feel.reward_pick()` 기본 플로팅 팝 | `show_pop=false` 옵션 추가, 하단 "덱에 추가!" 토스트만 표시 |
 | 서비스 워커 교체 직후 첫 로드에서 이전 캐시 자산이 섞일 수 있음 | 새 워커 활성화 전까지 이전 워커가 cache-first로 응답 | 기존 컨트롤러가 있을 때 `controllerchange`에서 1회 새로고침 |
+| v1.1.0 고대비 전투에서 카드 상단 종류 라벨이 흰 카드 위에서 흐림 | 고대비 팔레트에서 종류 라벨 색 대비 부족 | `card_view.gd`: 고대비일 때 종류 라벨을 진하게(`accent.darkened(0.34)`) |
 
 ## 3. 자동 테스트 결과
 
@@ -95,13 +98,14 @@ bash tests/run_all.sh
 | `test_save_game` | 64 | 통과 |
 | `test_run_flow` | 75 | 통과 |
 | `test_dialogue` | 24 | 통과 |
-| `test_prefs` | 24 | 통과 |
-| `test_improvements` | 57 | 통과 |
-| `test_ui_regression` | 54 | 통과 |
-| **합계** | **666** | **ALL TESTS PASSED** |
+| `test_prefs` | 25 | 통과 |
+| `test_improvements` | 64 | 통과 |
+| `test_balance_metrics` | 26 | 통과 |
+| `test_ui_regression` | 67 | 통과 |
+| **합계** | **713** | **ALL TESTS PASSED** |
 
-- **UI 회귀 스위트:** 이전 치명 버그(턴 1 이후 버튼 비활성), 손패 슬라이드·큐 클릭·자동 선택, 힌트 문구 갱신, 단계별 힌트, 통분 보조 줄·막을 수 없는 턴 문구, 소담 다시 보기, 일시정지 규칙/덱, 토스트, 오버레이 지연, 도전 모드 힌트 2회 제한을 headless Battle 씬에서 검사한다.
-- **규칙·상태 스위트:** `max_shield`·`shortfall`·`conversion_line`·`explain_gap`, 난이도별 하트/힌트, 오늘의 탑 시드 결정성, 2페 첫 시도 기록·스냅샷 복원, v1→v2 세이브 이전, 신규 카드 조합을 검사한다.
+- **UI 회귀 스위트:** 이전 치명 버그(턴 1 이후 버튼 비활성), 손패 슬라이드·큐 클릭·자동 선택, 힌트 문구 갱신, 단계별 힌트, 통분 보조 줄·막을 수 없는 턴 문구, 소담 다시 보기, 일시정지 규칙/덱, 토스트, 오버레이 지연, 도전 모드 힌트 2회 제한, **컴포넌트 분리(HUD·손패 뷰·대화·오버레이·일시정지), 고대비 오버레이 on/off, 보상 첫 획득 카드 소담 안내, 로컬 통계 기록**을 headless Battle 씬에서 검사한다.
+- **규칙·상태 스위트:** `max_shield`·`shortfall`·`conversion_line`·`explain_gap`, 난이도별 하트/힌트, 오늘의 탑 시드 결정성, 2페 첫 시도 기록·스냅샷 복원, 보상 카드 설명 예약·스냅샷, v1→v2 세이브 이전, 신규 카드 조합, 로컬 밸런스 통계 저장·내보내기·손상 복구를 검사한다.
 - 게이트 grep: `Spark.`·`GodotxLabelUp.`·`Juice.`·`PulseLiteUI.` 직접 호출은 `scripts/feel.gd` 밖에 0건.
 - CI/CD: `.github/workflows/ci.yml`(push/PR/manual, Godot 4.8 설치→import→`tests/run_all.sh`) — **GitHub Actions CI 통과 확인(Linux, Godot 4.8, 2분 27초)**, `.github/workflows/deploy.yml`(수동 실행, Godot 4.8·Web 템플릿·fonttools 설치→빌드→gh-pages 게시) — **배포 워크플로 통과 확인(58초)**, `tools/qa_smoke.sh`(ego-browser 스모크). `GODOT_BIN` 환경변수로 Godot 경로 지정 지원. 첫 CI 실행은 워크플로 YAML의 `run:` 따옴표 오류로, 첫 배포 워크플로 실행은 Web export 템플릿 미설치로 실패했고 각각 수정 후 통과했다.
 - 접근성: godot-ai MCP에서 설정 토글·저장 파일 생성, 크레딧/업데이트 탭, 일시정지(Esc)→설정→닫기, **키보드만으로 1층 클리어**(Enter·→·Enter·E), 마우스 클릭 카드·보상 선택, 첫 과잉 방어 말풍선, 움직임 줄이기 상태 정상 동작(오류 0) 확인. v1.0.0에서 힌트 방식·통분 과정 보기·읽어 주기(TTS)·난이도 옵션을 추가하고 움직임 줄이기에서 정적 장면 리드로우를 중지했다.
@@ -122,5 +126,5 @@ bash tests/run_all.sh
 - **사람 플레이테스트(필수 잔여):** [playtest-script.md](playtest-script.md)로 학생 3~5명을 관찰·기록해 [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md)를 채운다. 특히 (a) 첫 과잉 방어 설명 이해도, (b) 힌트 문구 `1/2 + 1/3 = 5/6`의 도움 정도, (c) 보스 2페 대분수 3종 첫 시도 성공 수, (d) 6장 드로우 난이도.
 - **터치 하드웨어:** Godot 웹은 터치를 마우스로 에뮬레이트하므로 탭 경로(카드·보상 클릭)는 검증했으나, 실제 태블릿 가로에서 탭 정확도·카드 폭·44px 버튼 체감은 실기 확인 필요.
 - **웹 오디오·TTS:** 첫 입력 후 배경 음악·효과음 재생(브라우저 자동재생 정책 대응)과 읽어 주기(`speechSynthesis`, ko-KR) 호출 경로를 넣었고 로그 오류는 없었으나, 실제 소리 크기·겹침·발음은 브라우저에서 귀로 확인 필요.
-- **후속 개선(선택):** 고대비 테마·카드 패턴 병기, `battle.gd` 전면 분리(아키텍처 문서에 순서 제안), 보상 첫 획득 카드의 2층 첫 턴 소담 안내, 실제 학생 데이터 기반 밸런스 조정.
-- **배포 완료:** GitHub 공개 저장소 https://github.com/WBmaker2/fractional-spire (`main` 소스, `gh-pages` 웹 빌드) · GitHub Pages **https://wbmaker2.github.io/fractional-spire/** — HTTP 200, `index.pck` 1.19 MB(1,249,776 bytes, 로컬 빌드와 동일 크기) 정상 제공, Pages `built`, 수동 `deploy.yml` 워크플로 성공. ego-browser로 AI 초등 페르소나 테스트(마우스 전용 진행·패배 재도전·고정 시드 전체 런)와 v1.0.0 개선 기능(도감·난이도·힌트·일시정지·PWA 오프라인)을 확인.
+- **후속 개선(선택):** 카드 패턴 병기(색 외 모양 구분 보강), 남은 컨트롤러의 힌트 포맷터·패배 요약 빌더 추가 분리, 실제 학생 데이터 수집 후 [balance-data-guide.md](balance-data-guide.md) 절차로 밸런스 수치 조정(현재 실제 학생 데이터 0건으로 보류).
+- **배포 완료:** GitHub 공개 저장소 https://github.com/WBmaker2/fractional-spire (`main` 소스, `gh-pages` 웹 빌드) · GitHub Pages **https://wbmaker2.github.io/fractional-spire/** — HTTP 200, `index.pck` 1.24 MB 정상 제공. ego-browser로 AI 초등 페르소나 테스트(마우스 전용 진행·패배 재도전·고정 시드 전체 런)와 v1.0.0·v1.1.0 개선 기능(도감·난이도·힌트·일시정지·PWA 오프라인·고대비·학습 기록)을 확인.

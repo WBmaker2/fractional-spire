@@ -86,6 +86,22 @@
 
 ---
 
+## 2.5 후속 선택 과제 구현 (2026-12-17, v1.1.0)
+
+이전 계획에서 범위 밖/후속으로 남겼던 항목을 추가 구현했다.
+
+| WP | 내용 | 변경 파일 | 검증 |
+| --- | --- | --- | --- |
+| WP13 고대비 테마 | 설정에 `고대비 테마` 추가(저장·기본값 복원). `HighContrastOverlay`가 `BackBufferCopy`+후처리 셰이더로 화면 전체의 명암·채도를 높이고, `CardView`는 고대비 팔레트(흰 카드·검정 글자·굵은 테두리·진한 아이콘/라벨), `BattleHud`는 피드백 외곽선 9px로 강화 | `scripts/high_contrast_overlay.gd`, `shaders/high_contrast.gdshader`, `scripts/user_settings.gd`, `scripts/settings_panel.gd`, `scripts/card_view.gd`, `scripts/battle_hud.gd`, `project.godot` | `test_prefs`, `test_ui_regression`(오버레이 on/off), ego-browser 설정·전투 스크린샷 |
+| WP14 `battle.gd` 전면 분리 | `battle.gd`는 규칙·상태·입력·힌트·런 흐름만 담당하는 컨트롤러(1,207줄)로 축소. UI는 `BattleHud`(무대·HUD·버튼·피드백·기록), `BattleHandView`(손패 배치·슬라이드·클릭 큐), `BattleDialogue`(배너·말풍선·타자기·다시 보기·보상 팁), `BattleOverlays`(보상·결과·패배·토스트), `BattlePauseMenu`(일시정지·규칙·덱)로 분리. 신호로만 연결 | `scripts/battle.gd`, `scripts/battle_hud.gd`, `scripts/battle_hand_view.gd`, `scripts/battle_dialogue.gd`, `scripts/battle_overlays.gd`, `scripts/battle_pause_menu.gd`, `tests/test_ui_regression.gd` | `test_ui_regression` 67개(기존 손패·버튼·힌트·오버레이·일시정지 회귀 유지), godot-ai·ego-browser 재생 확인 |
+| WP15 보상 카드 첫 획득 안내 | `RunState.choose_reward()`가 처음 얻은 오라·드로우 카드를 `pending_card_tip`에 예약(스냅샷 포함, `take_pending_card_tip()`로 1회 소비). 다음 층 첫 턴에 `BattleDialogue.show_reward_tip()`이 카드별 한 줄 설명(오라 ×2/×3, 드로우 장수·비용)을 표시하고 소담 클릭으로 다시 보기 가능 | `scripts/run_state.gd`, `scripts/battle_dialogue.gd`, `scripts/battle.gd` | `test_improvements`(예약·스냅샷·재도전 복원), `test_ui_regression`(2층 첫 턴 말풍선·문구) |
+| WP16 실제 학생 데이터 기반 밸런스 | `BalanceMetrics` 자동 로드가 기기 로컬 익명 집계(런·난이도·층·판정·의도·힌트·2페 첫 시도·보상 제시/선택·카드 사용)를 기록. 설정의 `학습 기록 보기·내보내기` 팝업에서 요약 확인·JSON 내보내기(웹 다운로드). `tools/balance_report.py`가 여러 JSON을 합쳐 의도·카드·2페 지표와 임계값 기반 점검 후보 리포트 생성. **실제 학생 데이터 0건이라 수치 조정은 하지 않음(근거 없이 수치 변경 금지)** | `scripts/balance_metrics.gd`, `scripts/settings_panel.gd`, `scripts/run_state.gd`, `scripts/battle.gd`, `tools/balance_report.py`, `project.godot`, `docs/balance-data-guide.md` | `test_balance_metrics`(26), `test_ui_regression`(통계 기록·파일 생성), `balance_report.py` 샘플 리포트 실행 |
+
+- **테스트:** 12개 스위트 713개 통과(`test_balance_metrics` 26개 신규, `test_prefs` 25개, `test_improvements` 64개, `test_ui_regression` 67개).
+- **남은 사람 확인:** 실제 학생 3~5명 테스트로 데이터를 모은 뒤 `balance_report.py`로 점검 후 수치 조정, 실제 태블릿 터치, 소리/TTS 귀 확인.
+
+---
+
 ## 3. 검증 체크리스트
 
 - [x] `bash tests/run_all.sh` 전체 통과 (기존 525 + 신규 → 11개 스위트 666개)

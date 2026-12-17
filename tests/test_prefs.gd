@@ -25,7 +25,7 @@ func _init() -> void:
 
 	var a = USER_SETTINGS.new()
 	a.load_prefs()
-	check(a.reduced_motion == false and a.text_scale_level == 1 and a.muted == false, "파일 없음 → 기본값(보통 움직임·글자·소리 켬)")
+	check(a.reduced_motion == false and a.high_contrast == false and a.text_scale_level == 1 and a.muted == false, "파일 없음 → 기본값(보통 움직임·고대비 끔·글자·소리 켬)")
 	check(a.TEXT_SCALES.size() == 3 and is_equal_approx(float(a.TEXT_SCALES[0]), 0.9) and is_equal_approx(float(a.TEXT_SCALES[2]), 1.15), "글자 크기 3단계 0.9 / 1.0 / 1.15")
 	check(a.get_text_scale_label() == "보통" and is_equal_approx(a.get_text_scale(), 1.0), "기본 글자 크기 라벨·배율")
 	check(a.hint_progressive == false and a.show_steps == true and a.tts_enabled == false and a.difficulty == "standard", "기본 학습 옵션: 힌트 바로 답·통분 과정 보기·읽어 주기 끔·표준 난이도")
@@ -40,8 +40,9 @@ func _init() -> void:
 	check(a.hint_progressive and not a.show_steps and a.tts_enabled, "힌트 방식·통분 과정·읽어 주기 변경")
 
 	a.set_reduced_motion(true)
+	a.set_high_contrast(true)
 	a.set_text_scale_level(2)
-	check(a.reduced_motion and a.text_scale_level == 2, "움직임 줄이기·글자 크기 변경")
+	check(a.reduced_motion and a.high_contrast and a.text_scale_level == 2, "움직임 줄이기·고대비 테마·글자 크기 변경")
 	check(a.get_text_scale_label() == "크게" and is_equal_approx(a.get_text_scale(), 1.15), "글자 크기 크게 = 1.15")
 	check(FileAccess.file_exists(PREFS_PATH), "설정 변경 즉시 파일 저장")
 	var muted_after := a.toggle_mute()
@@ -49,11 +50,12 @@ func _init() -> void:
 
 	var b = USER_SETTINGS.new()
 	b.load_prefs()
-	check(b.reduced_motion and b.text_scale_level == 2 and b.muted, "새 인스턴스로 복원: 움직임 줄이기·글자 크게·음소거 유지")
+	check(b.reduced_motion and b.high_contrast and b.text_scale_level == 2 and b.muted, "새 인스턴스로 복원: 움직임 줄이기·고대비·글자 크게·음소거 유지")
 	check(b.hint_progressive and not b.show_steps and b.tts_enabled and b.difficulty == "standard", "새 인스턴스로 복원: 학습 옵션·난이도 유지")
 	var cfg := ConfigFile.new()
 	check(cfg.load(PREFS_PATH) == OK, "prefs cfg 읽기")
 	check(bool(cfg.get_value("accessibility", "reduced_motion", false)) == true, "cfg accessibility/reduced_motion = true")
+	check(bool(cfg.get_value("accessibility", "high_contrast", false)) == true, "cfg accessibility/high_contrast = true")
 	check(int(cfg.get_value("accessibility", "text_scale_level", 0)) == 2, "cfg accessibility/text_scale_level = 2")
 	check(bool(cfg.get_value("audio", "muted", false)) == true, "cfg audio/muted = true")
 

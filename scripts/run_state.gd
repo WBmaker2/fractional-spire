@@ -35,6 +35,7 @@ var daily_key: String = ""
 var hints_remaining: int = -1
 var phase2_first_try_success: int = 0
 var phase2_first_try_total: int = 0
+var pending_card_tip: String = ""
 
 func _ready() -> void:
 	ensure_dbs()
@@ -110,6 +111,7 @@ func start_new_run(seed_value: int = -1, difficulty_value: String = "", daily_mo
 	hints_used = 0
 	phase2_first_try_success = 0
 	phase2_first_try_total = 0
+	pending_card_tip = ""
 	pending_rewards.clear()
 	last_reward_floor = 0
 	last_result = {}
@@ -120,6 +122,10 @@ func start_new_run(seed_value: int = -1, difficulty_value: String = "", daily_mo
 		for id in card_db.starter_ids():
 			save.discover_card(id)
 		save.record_run_started()
+	if is_inside_tree():
+		var metrics: Node = get_node_or_null("/root/BalanceMetrics")
+		if metrics != null:
+			metrics.call("record_run_started", difficulty, daily_mode)
 
 func _capture_snapshot() -> void:
 	floor_snapshot = {
@@ -139,6 +145,7 @@ func _capture_snapshot() -> void:
 		"hints_remaining": hints_remaining,
 		"phase2_first_try_success": phase2_first_try_success,
 		"phase2_first_try_total": phase2_first_try_total,
+		"pending_card_tip": pending_card_tip,
 	}
 
 func floor_seed(for_floor: int = -1) -> int:
@@ -222,12 +229,25 @@ func choose_reward(card_id: String) -> bool:
 	ensure_dbs()
 	if not pending_rewards.has(card_id):
 		return false
+	var save := _save_node()
+	var was_known: bool = save != null and save.is_card_discovered(card_id)
 	deck.append(card_id)
 	pending_rewards.clear()
-	var save := _save_node()
+	pending_card_tip = ""
+	var card: Dictionary = card_db.get_card(card_id)
+	var kind: String = str(card.get("kind", ""))
+	# 처음 얻은 오라·드로우 카드는 다음 층 첫 턴에 소담이 한 줄 설명한다
+	if not was_known and (kind == "aura" or kind == "draw"):
+		pending_card_tip = card_id
 	if save != null:
 		save.discover_card(card_id)
 	return true
+
+## 다음 층 첫 턴 안내를 한 번만 꺼내 간다
+func take_pending_card_tip() -> String:
+	var id: String = pending_card_tip
+	pending_card_tip = ""
+	return id
 
 ## 다음 층으로 이동 + 층 시작 스냅샷 갱신
 func advance_to_next_floor() -> void:
@@ -269,6 +289,7 @@ func retry_floor() -> void:
 	hints_remaining = int(floor_snapshot.get("hints_remaining", -1))
 	phase2_first_try_success = int(floor_snapshot.get("phase2_first_try_success", 0))
 	phase2_first_try_total = int(floor_snapshot.get("phase2_first_try_total", 0))
+	pending_card_tip = str(floor_snapshot.get("pending_card_tip", ""))
 	pending_rewards.clear()
 	active = true
 

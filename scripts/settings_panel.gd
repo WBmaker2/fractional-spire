@@ -15,6 +15,7 @@ var _sliders := {}
 var _value_labels := {}
 var _mute_check: CheckButton
 var _reduced_check: CheckButton
+var _contrast_check: CheckButton
 var _text_option: OptionButton
 var _hint_option: OptionButton
 var _steps_check: CheckButton
@@ -24,6 +25,10 @@ var _vsync_check: CheckButton
 var _status_label: Label
 var _close_button: Button
 var _defaults_button: Button
+var _record_btn: Button
+var _record_layer: Control
+var _record_text: RichTextLabel
+var _record_status_label: Label
 var _syncing := false
 
 func _ready() -> void:
@@ -115,6 +120,21 @@ func _build() -> void:
 	guide.size = Vector2(426, 60)
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel.add_child(guide)
+
+	_contrast_check = _make_check("HighContrastCheck", "고대비 테마", Vector2(40, 486), Vector2(360, 42))
+	_contrast_check.toggled.connect(_on_contrast_toggled)
+	_panel.add_child(_contrast_check)
+	var contrast_note := UiKit.make_label("명암·채도를 높이고 카드를 더 또렷하게 보여 줍니다.", 15, UiKit.MUTED)
+	contrast_note.position = Vector2(44, 528)
+	contrast_note.size = Vector2(420, 24)
+	_panel.add_child(contrast_note)
+
+	_record_btn = UiKit.make_button("학습 기록 보기 · 내보내기", false, 16, Vector2(260, 38))
+	_record_btn.name = "RecordsButton"
+	_record_btn.position = Vector2(44, 558)
+	_record_btn.size = Vector2(260, 38)
+	_record_btn.pressed.connect(_open_record_layer)
+	_panel.add_child(_record_btn)
 
 	# 구분선
 	var divider := ColorRect.new()
@@ -217,6 +237,96 @@ func _build() -> void:
 	_close_button.pressed.connect(_close)
 	_panel.add_child(_close_button)
 	UiKit.add_pulse(_close_button)
+	_build_record_layer()
+
+func _build_record_layer() -> void:
+	_record_layer = Control.new()
+	_record_layer.name = "RecordsLayer"
+	_record_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_record_layer.visible = false
+	_record_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_record_layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.04, 0.10, 0.78)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_record_layer.add_child(dim)
+	var card := PanelContainer.new()
+	card.name = "RecordsCard"
+	card.anchor_left = 0.5
+	card.anchor_right = 0.5
+	card.anchor_top = 0.5
+	card.anchor_bottom = 0.5
+	card.offset_left = -340.0
+	card.offset_right = 340.0
+	card.offset_top = -285.0
+	card.offset_bottom = 285.0
+	card.add_theme_stylebox_override("panel", UiKit.panel_style(Color("20264a"), UiKit.GOLD, 3, 22, 22))
+	_record_layer.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	card.add_child(box)
+	var title := UiKit.make_label("이 기기 학습 기록", 28, UiKit.GOLD)
+	box.add_child(title)
+	box.add_child(HSeparator.new())
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 330)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_record_text = RichTextLabel.new()
+	_record_text.name = "RecordsText"
+	_record_text.bbcode_enabled = true
+	_record_text.fit_content = true
+	_record_text.custom_minimum_size = Vector2(620, 330)
+	_record_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_record_text.add_theme_font_size_override("normal_font_size", 18)
+	_record_text.add_theme_font_size_override("bold_font_size", 19)
+	_record_text.add_theme_color_override("default_color", UiKit.CREAM)
+	scroll.add_child(_record_text)
+	_record_status_label = UiKit.make_label("", 16, UiKit.MINT)
+	box.add_child(_record_status_label)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	var export_btn := UiKit.make_button("JSON 내보내기", true, 18, Vector2(200, 46))
+	export_btn.name = "ExportRecordsButton"
+	export_btn.pressed.connect(_on_export_records)
+	row.add_child(export_btn)
+	var close_btn := UiKit.make_button("닫기", false, 18, Vector2(160, 46))
+	close_btn.name = "CloseRecordsButton"
+	close_btn.pressed.connect(_close_record_layer)
+	row.add_child(close_btn)
+	Feel.wire_buttons(_record_layer)
+
+func _open_record_layer() -> void:
+	if _record_layer == null:
+		return
+	_record_status_label.text = ""
+	if has_node("/root/BalanceMetrics"):
+		_record_text.text = BalanceMetrics.report_bbcode()
+	else:
+		_record_text.text = "학습 기록을 불러올 수 없어요."
+	_record_text.scroll_to_line(0)
+	_record_layer.visible = true
+	SettingsData.apply_text_scale(_record_layer)
+	Feel.sfx(&"panel_open", -8.0)
+
+func _close_record_layer() -> void:
+	if _record_layer != null:
+		_record_layer.visible = false
+
+func _on_export_records() -> void:
+	if not has_node("/root/BalanceMetrics"):
+		return
+	var result: String = str(BalanceMetrics.download_export())
+	if result == "download":
+		_record_status_label.text = "기록 파일을 내려받았어요. 선생님께 건네주세요."
+	elif not result.is_empty():
+		_record_status_label.text = "기록 파일을 저장했어요."
+	else:
+		_record_status_label.text = "내보내기에 실패했어요."
 
 func _make_check(node_name: String, text: String, pos: Vector2, min_size: Vector2) -> CheckButton:
 	var c := CheckButton.new()
@@ -248,6 +358,8 @@ func _make_option(node_name: String, pos: Vector2, min_size: Vector2) -> OptionB
 func open() -> void:
 	visible = true
 	_status_label.text = ""
+	if _record_layer != null:
+		_record_layer.visible = false
 	_sync_from_settings()
 	SettingsData.apply_text_scale(self)
 	_close_button.grab_focus()
@@ -263,6 +375,7 @@ func _sync_from_settings() -> void:
 		(_value_labels[bus_name] as Label).text = "%d%%" % int(round(value))
 	_mute_check.button_pressed = SettingsData.muted
 	_reduced_check.button_pressed = SettingsData.reduced_motion
+	_contrast_check.button_pressed = SettingsData.high_contrast
 	_text_option.select(SettingsData.text_scale_level)
 	_hint_option.select(1 if SettingsData.hint_progressive else 0)
 	_steps_check.button_pressed = SettingsData.show_steps
@@ -294,6 +407,12 @@ func _on_reduced_toggled(pressed: bool) -> void:
 		return
 	SettingsData.set_reduced_motion(pressed)
 	_status_label.text = "움직임 줄이기 켬" if pressed else "움직임 줄이기 끔"
+
+func _on_contrast_toggled(pressed: bool) -> void:
+	if _syncing:
+		return
+	SettingsData.set_high_contrast(pressed)
+	_status_label.text = "고대비 테마 켬" if pressed else "고대비 테마 끔"
 
 func _on_text_scale_selected(index: int) -> void:
 	if _syncing:
@@ -351,6 +470,7 @@ func _on_defaults_pressed() -> void:
 		SettingsData.muted = false
 		SettingsData.apply_mute()
 	SettingsData.reduced_motion = false
+	SettingsData.high_contrast = false
 	SettingsData.text_scale_level = SettingsData.DEFAULT_TEXT_LEVEL
 	SettingsData.hint_progressive = false
 	SettingsData.show_steps = true
@@ -368,10 +488,15 @@ func _close() -> void:
 		return
 	SettingsManager.save_settings()
 	SettingsData.save_prefs()
+	if _record_layer != null:
+		_record_layer.visible = false
 	visible = false
 	closed.emit()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
-		_close()
+		if _record_layer != null and _record_layer.visible:
+			_close_record_layer()
+		else:
+			_close()
 		get_viewport().set_input_as_handled()

@@ -161,6 +161,15 @@ func _draw() -> void:
 	var font: Font = _font_res()
 	var accent: Color = _accent_color()
 	var radius: int = int(round(w * 0.085))
+	var hc: bool = bool(SettingsData.high_contrast) if has_node("/root/SettingsData") else false
+	if hc:
+		accent = accent.darkened(0.22)
+	var col_bg: Color = Color.WHITE if hc else COL_BG
+	var col_bg_dim: Color = Color("e2e2e2") if hc else COL_BG_DIM
+	var col_ink: Color = Color.BLACK if hc else COL_INK
+	var col_gold: Color = Color("ffd400") if hc else COL_GOLD
+	var col_muted: Color = Color("101018") if hc else COL_MUTED
+	var col_danger: Color = Color("c40000") if hc else COL_DANGER
 
 	# 힌트·선택 금빛 펄스 (카드 뒤 은은한 금빛 후광)
 	if hinted or selected:
@@ -169,12 +178,12 @@ func _draw() -> void:
 			pulse = 0.55 + 0.45 * (0.5 + 0.5 * sin(_hint_t * 5.2))
 		var glow := StyleBoxFlat.new()
 		glow.bg_color = Color(0, 0, 0, 0)
-		glow.border_color = Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, (0.85 if hinted else 0.55) * pulse)
-		glow.set_border_width_all(5)
+		glow.border_color = Color(col_gold.r, col_gold.g, col_gold.b, (0.95 if hinted else 0.65) * pulse)
+		glow.set_border_width_all(6 if hc else 5)
 		glow.set_corner_radius_all(radius + 5)
 		draw_style_box(glow, Rect2(Vector2(-5, -5), Vector2(w + 10.0, h - 4.0 + 10.0)))
 		if hinted:
-			draw_rect(Rect2(-2, -2, w + 4.0, h), Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, 0.10 * pulse))
+			draw_rect(Rect2(-2, -2, w + 4.0, h), Color(col_gold.r, col_gold.g, col_gold.b, 0.12 * pulse))
 
 	# 카드 본체 (아래쪽 그림자 포함)
 	var shadow := StyleBoxFlat.new()
@@ -183,15 +192,15 @@ func _draw() -> void:
 	draw_style_box(shadow, Rect2(Vector2(0, 5), size))
 
 	var body := StyleBoxFlat.new()
-	body.bg_color = COL_BG if playable else COL_BG_DIM
+	body.bg_color = col_bg if playable else col_bg_dim
 	body.set_corner_radius_all(radius)
 	var border_color: Color = accent
-	var border_width: int = maxi(2, int(round(w * 0.028)))
+	var border_width: int = maxi(2, int(round(w * 0.028))) + (1 if hc else 0)
 	if hinted:
-		border_color = COL_GOLD
+		border_color = col_gold
 		border_width = maxi(4, int(round(w * 0.05)))
 	elif selected:
-		border_color = COL_GOLD
+		border_color = col_gold
 		border_width = maxi(4, int(round(w * 0.042)))
 	elif _hovered and playable:
 		border_color = accent.lightened(0.25)
@@ -228,13 +237,13 @@ func _draw() -> void:
 	var cost_r: float = maxf(13.0, w * 0.105)
 	var cost_c := Vector2(cost_r + 5.0, cost_r + 5.0)
 	draw_circle(cost_c + Vector2(0, 2), cost_r + 1.5, Color(0.05, 0.04, 0.12, 0.35))
-	draw_circle(cost_c, cost_r, COL_INK if playable else Color("5d5878"))
-	draw_arc(cost_c, cost_r - 1.5, 0.0, TAU, 28, COL_GOLD if playable else Color("8d87a8"), 2.0, true)
+	draw_circle(cost_c, cost_r, col_ink if playable else Color("5d5878"))
+	draw_arc(cost_c, cost_r - 1.5, 0.0, TAU, 28, col_gold if playable else Color("8d87a8"), 2.0, true)
 	var cost: int = int(card.get("cost", 0))
 	var cost_font: int = int(round(cost_r * 1.15))
 	var cost_str: String = str(cost)
 	var cost_size: Vector2 = font.get_string_size(cost_str, HORIZONTAL_ALIGNMENT_LEFT, -1, cost_font)
-	var cost_col: Color = COL_GOLD if playable else COL_DANGER
+	var cost_col: Color = col_gold if playable else col_danger
 	draw_string(font, cost_c + Vector2(-cost_size.x * 0.5, cost_size.y * 0.32), cost_str, HORIZONTAL_ALIGNMENT_LEFT, -1, cost_font, cost_col)
 
 	# 종류 배지 (위 가운데 — 비용 원과 희귀도 배지 사이) + 작은 아이콘
@@ -246,12 +255,12 @@ func _draw() -> void:
 	if badge_text.is_empty():
 		type_w = w * 0.50
 	var type_y: float = 6.0 + bh * 0.5 + float(kind_font) * 0.36
-	var kind_col: Color = accent.darkened(0.15)
+	var kind_col: Color = accent.darkened(0.34 if hc else 0.15)
 	var label_w: float = font.get_string_size(kind_label, HORIZONTAL_ALIGNMENT_LEFT, -1, kind_font).x
 	var icon_r: float = clampf(w * 0.034, 4.5, 6.5)
 	var total_w: float = icon_r * 2.0 + 3.0 + label_w
 	var start_x: float = type_x + maxf(0.0, (type_w - total_w) * 0.5)
-	_draw_kind_icon(kind, Vector2(start_x + icon_r, 6.0 + bh * 0.5), icon_r, kind_col)
+	_draw_kind_icon(kind, Vector2(start_x + icon_r, 6.0 + bh * 0.5), icon_r, kind_col, col_bg)
 	draw_string(font, Vector2(start_x + icon_r * 2.0 + 3.0, type_y), kind_label, HORIZONTAL_ALIGNMENT_LEFT, -1, kind_font, kind_col)
 
 	# 가운데 값
@@ -263,16 +272,16 @@ func _draw() -> void:
 		if den == 1:
 			var whole_str: String = str(num)
 			var ws: Vector2 = font.get_string_size(whole_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font + 6)
-			draw_string(font, Vector2(cx - ws.x * 0.5, h * 0.455), whole_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font + 6, COL_INK)
+			draw_string(font, Vector2(cx - ws.x * 0.5, h * 0.455), whole_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font + 6, col_ink)
 		else:
 			var num_str: String = str(num)
 			var den_str: String = str(den)
 			var ns: Vector2 = font.get_string_size(num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font)
 			var ds: Vector2 = font.get_string_size(den_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font)
-			draw_string(font, Vector2(cx - ns.x * 0.5, h * 0.385), num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font, COL_INK)
+			draw_string(font, Vector2(cx - ns.x * 0.5, h * 0.385), num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font, col_ink)
 			var line_w: float = maxf(ns.x, ds.x) + w * 0.10
 			draw_line(Vector2(cx - line_w * 0.5, h * 0.415), Vector2(cx + line_w * 0.5, h * 0.415), accent, maxf(2.5, w * 0.022), true)
-			draw_string(font, Vector2(cx - ds.x * 0.5, h * 0.555), den_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font, COL_INK)
+			draw_string(font, Vector2(cx - ds.x * 0.5, h * 0.555), den_str, HORIZONTAL_ALIGNMENT_LEFT, -1, frac_font, col_ink)
 			# 값에 맞는 작은 룬 마름모 (분수선 양옆)
 			var rune_r: float = maxf(3.6, w * 0.032)
 			for side in [-1.0, 1.0]:
@@ -290,14 +299,14 @@ func _draw() -> void:
 		var mult_str: String = "×%d" % mult
 		var mf: int = int(round(w * 0.30))
 		var ms: Vector2 = font.get_string_size(mult_str, HORIZONTAL_ALIGNMENT_LEFT, -1, mf)
-		draw_string(font, Vector2(cx - ms.x * 0.5, h * 0.49), mult_str, HORIZONTAL_ALIGNMENT_LEFT, -1, mf, COL_INK)
-		draw_string(font, Vector2(0, h * 0.60), "다음 수호 카드", HORIZONTAL_ALIGNMENT_CENTER, w, maxi(11, int(round(w * 0.078))), COL_MUTED)
+		draw_string(font, Vector2(cx - ms.x * 0.5, h * 0.49), mult_str, HORIZONTAL_ALIGNMENT_LEFT, -1, mf, col_ink)
+		draw_string(font, Vector2(0, h * 0.60), "다음 수호 카드", HORIZONTAL_ALIGNMENT_CENTER, w, maxi(11, int(round(w * 0.078))), col_muted)
 	else:
 		var draw_str: String = "+%d" % int(card.get("draw", 1))
 		var df: int = int(round(w * 0.30))
 		var dsz: Vector2 = font.get_string_size(draw_str, HORIZONTAL_ALIGNMENT_LEFT, -1, df)
-		draw_string(font, Vector2(cx - dsz.x * 0.5, h * 0.49), draw_str, HORIZONTAL_ALIGNMENT_LEFT, -1, df, COL_INK)
-		draw_string(font, Vector2(0, h * 0.60), "카드 뽑기", HORIZONTAL_ALIGNMENT_CENTER, w, maxi(11, int(round(w * 0.078))), COL_MUTED)
+		draw_string(font, Vector2(cx - dsz.x * 0.5, h * 0.49), draw_str, HORIZONTAL_ALIGNMENT_LEFT, -1, df, col_ink)
+		draw_string(font, Vector2(0, h * 0.60), "카드 뽑기", HORIZONTAL_ALIGNMENT_CENTER, w, maxi(11, int(round(w * 0.078))), col_muted)
 
 	# 이름
 	var name_text: String = str(card.get("name", ""))
@@ -305,7 +314,7 @@ func _draw() -> void:
 	var name_width: float = font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_font).x
 	if name_width > w - 14.0:
 		name_font = maxi(11, int(round(float(name_font) * (w - 14.0) / name_width)))
-	draw_string(font, Vector2(4, h * 0.715), name_text, HORIZONTAL_ALIGNMENT_CENTER, w - 8.0, name_font, COL_INK)
+	draw_string(font, Vector2(4, h * 0.715), name_text, HORIZONTAL_ALIGNMENT_CENTER, w - 8.0, name_font, col_ink)
 
 	# 설명 (줄바꿈) — 최소 12px, 설정 글자 크기 배율 반영
 	var desc: String = _short_desc(card)
@@ -314,7 +323,7 @@ func _draw() -> void:
 	if has_node("/root/SettingsData"):
 		text_scale = float(SettingsData.get_text_scale())
 	desc_font = clampi(int(round(float(desc_font) * text_scale)), 12, 18)
-	var desc_color: Color = COL_MUTED if playable else Color("8b846f")
+	var desc_color: Color = col_muted if playable else Color("8b846f")
 	draw_multiline_string(font, Vector2(7, h * 0.785), desc, HORIZONTAL_ALIGNMENT_CENTER, w - 14.0, desc_font, 2, desc_color)
 
 func _short_desc(card_data: Dictionary) -> String:
@@ -325,7 +334,7 @@ func _short_desc(card_data: Dictionary) -> String:
 		return "카드 +%d장" % maxi(1, int(card_data.get("draw", 1)))
 	return str(card_data.get("desc", ""))
 
-func _draw_kind_icon(kind: String, center: Vector2, r: float, color: Color) -> void:
+func _draw_kind_icon(kind: String, center: Vector2, r: float, color: Color, bg_color: Color = COL_BG) -> void:
 	match kind:
 		"shield":
 			var pts := PackedVector2Array([
@@ -333,7 +342,7 @@ func _draw_kind_icon(kind: String, center: Vector2, r: float, color: Color) -> v
 				center + Vector2(r * 0.85, r * 0.08), center + Vector2(0, r * 1.05), center + Vector2(-r * 0.85, r * 0.08),
 			])
 			draw_colored_polygon(pts, color)
-			draw_line(center + Vector2(0, -r * 0.55), center + Vector2(0, r * 0.45), COL_BG, maxf(1.0, r * 0.24), true)
+			draw_line(center + Vector2(0, -r * 0.55), center + Vector2(0, r * 0.45), bg_color, maxf(1.0, r * 0.24), true)
 		"aura":
 			var star := PackedVector2Array()
 			for i in range(8):

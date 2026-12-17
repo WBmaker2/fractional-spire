@@ -21,12 +21,13 @@
 | 2순위 단계별 힌트(선택)·통분 과정 보기·오답 비교 한 줄 | ☑ | 설정 `hint_progressive`(기본 바로 답), `show_steps`(기본 켬), `conversion_line`·`explain_gap` |
 | 2순위 난이도 모드·보스 2페 첫 시도 전이 측정 | ☑ | 수련/표준/도전, 하트·힌트 제한·자동 힌트 끔, 결과·저장 통계에 2페 첫 시도 |
 | 2순위 카드 확장(v1.1)·오늘의 탑 | ◐ | 분모 8 가문 3종 + 쌍둥이 룬(도감 16종), 날짜 시드 오늘의 탑·날짜별 최고 기록. 새 키워드·분모 5·10은 미추가 |
-| 2순위 보상 카드 사용 안내·밸런스 조정 | ◐ | 규칙 요약·힌트 보조 줄로 보완. 2층 첫 턴 소담 카드 설명·실제 학생 데이터 기반 수치 조정은 후속 |
+| 2순위 보상 카드 사용 안내 | ☑ | 보상으로 **처음 얻은 오라·드로우 카드**를 다음 층 첫 턴에 소담이 한 줄 설명(카드별 ×2/×3·드로우 장수·비용 문구), 재도전 스냅샷에도 예약 유지 |
+| 2순위 실제 학생 데이터 기반 밸런스 조정 | ◐ | **수집·요약·내보내기·리포트 도구 구현**(`BalanceMetrics`·설정 '학습 기록 보기·내보내기'·`tools/balance_report.py`·[balance-data-guide.md](balance-data-guide.md)). 실제 학생 데이터 0건이라 **수치 조정은 보류(미실시)** |
 | 3순위 UI 회귀·스모크·CI/CD | ☑ | `test_ui_regression`(54), `test_improvements`(57), `tools/qa_smoke.sh`, `.github/workflows/ci.yml`·`deploy.yml`, `GODOT_BIN` |
 | 3순위 저장 마이그레이션 | ☑ | `SAVE_VERSION=2`, v1 자동 이전 테스트·난이도별/오늘의 탑/전이 통계 |
 | 3순위 성능 최적화(리드로우 중지) | ☑ | 움직임 줄이기에서 EnemyView·BattleBackdrop·MagicCircle·Sodam·타이틀 배경·카드 펄스 갱신 중지 |
-| 3순위 접근성 확장(TTS)·PWA 오프라인 | ☑ / ◐ | 웹 `speechSynthesis` 읽어 주기, manifest·서비스 워커 오프라인 실행 확인. 고대비 테마·패턴 병기는 후속 |
-| 3순위 `battle.gd` 구조 분리 | ☐ | 손패 레이아웃 준비·아키텍처 문서화까지. 전면 분리는 후속 |
+| 3순위 접근성 확장(TTS)·PWA 오프라인·고대비 테마 | ☑ / ◐ | 웹 `speechSynthesis` 읽어 주기, manifest·서비스 워커 오프라인 실행, **고대비 테마**(화면 후처리 셰이더+카드 고대비 팔레트·피드백 외곽선 강화) 추가. 카드 패턴 병기는 후속 |
+| 3순위 `battle.gd` 구조 분리 | ☑ | `BattleController`(battle.gd) / `BattleHud` / `BattleHandView` / `BattleDialogue` / `BattleOverlays` / `BattlePauseMenu`로 분리(2,181줄 → 1,207줄 컨트롤러+5개 UI 컴포넌트). 아키텍처 문서 갱신 |
 | 0순위 실제 학생·태블릿·소리 확인 | ☐ | **미실시** — 실제 사람 확인 필요 ([PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md)) |
 
 ---

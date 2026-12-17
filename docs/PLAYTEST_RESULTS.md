@@ -9,7 +9,7 @@
 | 항목 | 상태 |
 | --- | --- |
 | 웹 빌드·배포 | ☑ https://wbmaker2.github.io/fractional-spire/ (GitHub Pages) |
-| 자동 테스트 | ☑ 11개 스위트 666개 통과 (`bash tests/run_all.sh`, 2026-12-17 개선 구현 후) |
+| 자동 테스트 | ☑ 12개 스위트 713개 통과 (`bash tests/run_all.sh`, 2026-12-17 후속 과제 구현 후) |
 | **AI 페르소나(초등 5학년) 실사용자 테스트** | ☑ **완료 (2026-12-17)** — 배포 URL을 ego-browser로 열어 실제 마우스·키보드 입력으로 진행, 발견 문제 4건 수정·재배포 후 재검증 (§2). 이후 개선 로드맵 구현·재검증은 §2.6 |
 | 시뮬레이션 검증 | ☑ 우회 0/300승, 정확 조합 정책 99/100승, 고정 시드 전체 런(1~3층) 키보드·마우스 재생 |
 | **실제 학생 플레이테스트(3~5명)** | **☐ 미실시** — 실제 학생 관찰이 필요합니다 (§5) |
@@ -91,7 +91,18 @@
 | 600×900 세로 화면 안내와 복귀 | ☑ "가로로 돌려 주세요" 오버레이 동안 게임 일시정지, 가로 복귀 시 같은 상태로 재개 | `12_portrait_guard.png` |
 | PWA 오프라인 실행 | ☑ 서비스 워커 등록·캐시 확인, 네트워크 끊고 새로고침해도 타이틀 실행 | `13_offline_pwa.png` |
 | godot-ai MCP 실행·`game_eval` | ☑ 타이틀·전투 실행, 난이도/도감/미리보기/합 상세/일시정지/토스트 평가, 게임 오류 로그 0(초기 평가 입력 실수 제외) | 세션 로그 |
-| 자동 테스트 | ☑ 11개 스위트 666개 통과 (`test_ui_regression` 54개로 이전 치명 버그 회귀 고정) | `final-evidence.md` |
+| 자동 테스트 | ☑ 11개 스위트 666개 통과 (`test_ui_regression` 54개로 이전 치명 버그 회귀 고정, 후속 과제 후 12개 713개) | `final-evidence.md` |
+
+### 2.7 후속 선택 과제 구현·재검증 (AI·도구 검증, 2026-12-17 — 실제 학생 아님)
+
+> 실제 학생 데이터·관찰은 여전히 §5에 **미실시**로 둡니다. 아래는 자동 테스트·godot-ai MCP·ego-browser로 도구 동작을 확인한 기록입니다.
+
+| 항목 | 구현 | 확인 결과 |
+| --- | --- | --- |
+| 고대비 테마 | 설정 `고대비 테마`(저장·기본값 복원), `HighContrastOverlay` 후처리 셰이더, 카드 고대비 팔레트, 피드백 외곽선 9px | ☑ 설정에서 켜고 끄기, 배틀 화면 흰 카드·검정 글자·굵은 테두리로 또렷해짐(`screenshots/followup/`), `test_prefs`·`test_ui_regression` 통과 |
+| `battle.gd` 전면 분리 | BattleController + `BattleHud`·`BattleHandView`·`BattleDialogue`·`BattleOverlays`·`BattlePauseMenu` (2,181줄 → 1,207줄 + 5개 컴포넌트) | ☑ `test_ui_regression` 67개(손패 슬라이드·큐 클릭·턴 종료 후 버튼·힌트·오버레이 지연·일시정지 규칙/덱·토스트·도전 모드·보상 팁·통계), godot-ai 실행·ego-browser 전투/일시정지 확인 |
+| 보상 첫 획득 카드 2층 첫 턴 소담 안내 | `RunState.pending_card_tip` 예약·스냅샷 복원, `BattleDialogue.show_reward_tip()` 카드별 문구(오라 ×2/×3, 드로우 장수·비용), 소담 클릭 다시 보기 | ☑ `test_improvements` 예약·스냅샷·재도전 복원, `test_ui_regression` 2층 첫 턴 말풍선·문구·×3 문구 |
+| 실제 학생 데이터 기반 밸런스 | `BalanceMetrics` 기기 로컬 익명 집계, 설정 `학습 기록 보기 · 내보내기`(요약·JSON 다운로드), `tools/balance_report.py` 리포트·점검 후보 | ◐ 도구·테스트·샘플 리포트 확인 완료. **실제 학생 데이터 0건이라 수치 조정은 하지 않음(미실시)** — 실제 학생 테스트 후 [balance-data-guide.md](balance-data-guide.md) 절차로 조정 |
 
 ## 3. 진행 방법 (실제 학생 테스트용)
 
