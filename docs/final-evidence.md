@@ -103,7 +103,7 @@ bash tests/run_all.sh
 - **UI 회귀 스위트:** 이전 치명 버그(턴 1 이후 버튼 비활성), 손패 슬라이드·큐 클릭·자동 선택, 힌트 문구 갱신, 단계별 힌트, 통분 보조 줄·막을 수 없는 턴 문구, 소담 다시 보기, 일시정지 규칙/덱, 토스트, 오버레이 지연, 도전 모드 힌트 2회 제한을 headless Battle 씬에서 검사한다.
 - **규칙·상태 스위트:** `max_shield`·`shortfall`·`conversion_line`·`explain_gap`, 난이도별 하트/힌트, 오늘의 탑 시드 결정성, 2페 첫 시도 기록·스냅샷 복원, v1→v2 세이브 이전, 신규 카드 조합을 검사한다.
 - 게이트 grep: `Spark.`·`GodotxLabelUp.`·`Juice.`·`PulseLiteUI.` 직접 호출은 `scripts/feel.gd` 밖에 0건.
-- CI/CD: `.github/workflows/ci.yml`(push/PR/manual, Godot 4.8 설치→import→`tests/run_all.sh`), `.github/workflows/deploy.yml`(수동 빌드→gh-pages 게시), `tools/qa_smoke.sh`(ego-browser 스모크). `GODOT_BIN` 환경변수로 Godot 경로 지정 지원.
+- CI/CD: `.github/workflows/ci.yml`(push/PR/manual, Godot 4.8 설치→import→`tests/run_all.sh`) — **GitHub Actions CI 통과 확인(Linux, Godot 4.8, 2분 27초)**, `.github/workflows/deploy.yml`(수동 빌드→gh-pages 게시), `tools/qa_smoke.sh`(ego-browser 스모크). `GODOT_BIN` 환경변수로 Godot 경로 지정 지원. 첫 CI 실행은 워크플로 YAML의 `run:` 따옴표 오류로 시작 전 실패했고, 수정 후 통과했다.
 - 접근성: godot-ai MCP에서 설정 토글·저장 파일 생성, 크레딧/업데이트 탭, 일시정지(Esc)→설정→닫기, **키보드만으로 1층 클리어**(Enter·→·Enter·E), 마우스 클릭 카드·보상 선택, 첫 과잉 방어 말풍선, 움직임 줄이기 상태 정상 동작(오류 0) 확인. v1.0.0에서 힌트 방식·통분 과정 보기·읽어 주기(TTS)·난이도 옵션을 추가하고 움직임 줄이기에서 정적 장면 리드로우를 중지했다.
 
 ## 4. 6가지 통합 테스트 (증거 상태)

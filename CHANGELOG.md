@@ -29,6 +29,7 @@
 - godot-ai MCP `project_run`·`game_eval`·로그 확인, ego-browser 최종 빌드 검증(도감·난이도·힌트·손패·일시정지·소담·보상 토스트·세로 안내·오프라인 PWA)
 - 웹 빌드 `index.pck` 1.22 MB, 전체 gzip 10.18 MB(예산 이내)
 - 재배포: https://wbmaker2.github.io/fractional-spire/ (Pages `built`, `index.pck` SHA-256 = 로컬 빌드)
+- GitHub Actions CI 통과(Linux, Godot 4.8, 11개 스위트), YAML 따옴표 오류 수정 후 초록불
 - 실제 학생 3~5명 플레이테스트·실제 태블릿 터치·소리/TTS 귀 확인은 미실시
 
 ## v0.9.1 — 2026-12-17 (개선·발전 방향 문서)

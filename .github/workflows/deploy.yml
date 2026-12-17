@@ -16,12 +16,16 @@ jobs:
           python-version: "3.12"
       - name: Install fonttools
         run: python3 -m pip install fonttools==4.55.0
-      - name: Install Godot 4.8
+      - name: Install Godot 4.8 and Web export templates
         run: |
           curl -fL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
           unzip -q godot.zip -d godot
           chmod +x godot/Godot_v4.8-stable_linux.x86_64
           echo "GODOT_BIN=$PWD/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+          curl -fL -o templates.tpz https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          unzip -q templates.tpz -d templates
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          cp -R templates/templates/. "$HOME/.local/share/godot/export_templates/4.8.stable/"
       - name: Build web (font subset + PWA files)
         run: python3 tools/build_web.py
       - name: Publish gh-pages
