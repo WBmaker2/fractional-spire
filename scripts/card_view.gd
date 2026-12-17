@@ -135,19 +135,22 @@ func _draw() -> void:
 	body.set_border_width_all(border_width)
 	draw_style_box(body, Rect2(Vector2.ZERO, Vector2(w, h - 4.0)))
 
-	# 희귀도 띠 (아래쪽)
+	# 희귀도 배지 (오른쪽 위)
 	var rarity: String = str(card.get("rarity", "common"))
 	var rarity_color: Color = RARITY_COLORS.get(rarity, Color("7f86aa"))
-	if rarity != "starter":
-		var badge_font: int = maxi(10, int(round(w * 0.07)))
-		var badge_text: String = str(RARITY_LABELS.get(rarity, ""))
-		var bw: float = w * 0.34
-		var bh: float = badge_font + 8.0
+	var badge_text: String = str(RARITY_LABELS.get(rarity, ""))
+	var badge_font: int = maxi(9, int(round(w * 0.062)))
+	var bh: float = float(badge_font) + 7.0
+	var bw: float = 0.0
+	var badge_x: float = w
+	if not badge_text.is_empty():
+		bw = font.get_string_size(badge_text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge_font).x + 12.0
+		badge_x = w - bw - 6.0
 		var badge_rect := StyleBoxFlat.new()
 		badge_rect.bg_color = rarity_color
 		badge_rect.set_corner_radius_all(int(bh * 0.5))
-		draw_style_box(badge_rect, Rect2(w - bw - 8.0, h - bh - 10.0, bw, bh))
-		draw_string(font, Vector2(w - bw - 8.0, h - 10.0 - bh * 0.5 + badge_font * 0.36), badge_text, HORIZONTAL_ALIGNMENT_CENTER, bw, badge_font, Color("fff9ea"))
+		draw_style_box(badge_rect, Rect2(badge_x, 6.0, bw, bh))
+		draw_string(font, Vector2(badge_x, 6.0 + bh * 0.5 + float(badge_font) * 0.36), badge_text, HORIZONTAL_ALIGNMENT_CENTER, bw, badge_font, Color("fff9ea"))
 
 	# 비용 원 (왼쪽 위)
 	var cost_r: float = maxf(13.0, w * 0.105)
@@ -162,11 +165,16 @@ func _draw() -> void:
 	var cost_col: Color = COL_GOLD if playable else COL_DANGER
 	draw_string(font, cost_c + Vector2(-cost_size.x * 0.5, cost_size.y * 0.32), cost_str, HORIZONTAL_ALIGNMENT_LEFT, -1, cost_font, cost_col)
 
-	# 종류 배지 (위 가운데)
+	# 종류 배지 (위 가운데 — 비용 원과 희귀도 배지 사이)
 	var kind: String = str(card.get("kind", "shield"))
 	var kind_label: String = "수호" if kind == "shield" else ("오라" if kind == "aura" else "드로우")
-	var kind_font: int = maxi(11, int(round(w * 0.078)))
-	draw_string(font, Vector2(w * 0.30, h * 0.135), kind_label, HORIZONTAL_ALIGNMENT_CENTER, w * 0.42, kind_font, accent.darkened(0.15))
+	var kind_font: int = maxi(10, int(round(w * 0.076)))
+	var type_x: float = w * 0.225 + 4.0
+	var type_w: float = (badge_x - 6.0) - type_x
+	if badge_text.is_empty():
+		type_w = w * 0.50
+	var type_y: float = 6.0 + bh * 0.5 + float(kind_font) * 0.36
+	draw_string(font, Vector2(type_x, type_y), kind_label, HORIZONTAL_ALIGNMENT_CENTER, type_w, kind_font, accent.darkened(0.15))
 
 	# 가운데 값
 	var cx: float = w * 0.5

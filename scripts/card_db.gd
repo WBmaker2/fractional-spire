@@ -297,4 +297,24 @@ func codex_groups() -> Array[Dictionary]:
 	for codex_id in order:
 		var g: Dictionary = groups[codex_id]
 		out.append(g)
+	# 도감 보기 좋은 순서: 수호(작은 값 → 큰 값) → 드로우 → 오라(×2 → ×3)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> int:
+		var ca: Dictionary = a.get("card", {})
+		var cb: Dictionary = b.get("card", {})
+		var ka: int = _kind_order(str(ca.get("kind", "")))
+		var kb: int = _kind_order(str(cb.get("kind", "")))
+		if ka != kb:
+			return ka < kb
+		if ka == 0:
+			return Frac.cmp(int(ca.get("num", 0)), int(ca.get("den", 1)), int(cb.get("num", 0)), int(cb.get("den", 1))) < 0
+		if ka == 2:
+			return int(ca.get("next_shield_multiplier", 2)) < int(cb.get("next_shield_multiplier", 2))
+		return 0)
 	return out
+
+static func _kind_order(kind: String) -> int:
+	if kind == "shield":
+		return 0
+	if kind == "draw":
+		return 1
+	return 2

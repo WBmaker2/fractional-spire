@@ -11,6 +11,8 @@ tests=(
   test_battle_rules
   test_hint_solver
   test_balance_sim
+  test_save_game
+  test_run_flow
 )
 fail=0
 for t in "${tests[@]}"; do

@@ -13,12 +13,15 @@ config_version=5
 config/name="분수 마법 카드 배틀"
 config/description="균형의 탑 — 적의 공격 분수와 정확히 같은 방패를 만드는 분수 카드 배틀 덱빌딩 로그라이크"
 config/tags=PackedStringArray("educational", "math", "fractions", "deckbuilder", "roguelike")
-run/main_scene="res://scenes/battle.tscn"
+run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.0901961, 0.101961, 0.207843, 1)
 
 [autoload]
 
+SettingsData="*res://scripts/user_settings.gd"
+SaveGame="*res://scripts/save_game.gd"
+RunState="*res://scripts/run_state.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

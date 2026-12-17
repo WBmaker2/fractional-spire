@@ -1,5 +1,27 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.5.0 — 2026-12-17 (Phase 3: 학습 콘텐츠·런 흐름)
+
+### 추가
+- `scripts/run_state.gd` (`RunState` 자동 로드): 덱·하트·층·층 시작 스냅샷·시드·보상 3장 생성·재도전 복원·최종 기록 요약
+- `scripts/save_game.gd` (`SaveGame` 자동 로드): `user://fractional_spire_save.json` 기록·도감 저장/복원, 손상 JSON 복구
+- `scripts/title.gd`, `scenes/title.tscn`: 밤하늘·균형의 탑 코드 드로잉 타이틀, "탑에 오르기"(펄스), 분수 도감 모달(카드 12종·발견한 분수 합), 업데이트 내역 모달(`data/updates.json`), 최고 기록
+- `scripts/user_settings.gd` (`SettingsData`), `scripts/pulse_ring.gd`, `scripts/ui_kit.gd` (`UiKit`) — 선행 프로젝트 패턴 재사용
+- `data/updates.json`
+- `tests/test_save_game.gd`(46개), `tests/test_run_flow.gd`(74개), `tests/sim_run.gd`(전체 런 시뮬레이터)
+- `docs/phase3-gate.md`: 우회 검사 실측·MCP 실제 입력 검증·게이트 체크
+
+### 변경
+- `scenes/battle.tscn`/`scripts/battle.gd`: 3개 층 연속 런, 층 배너, 보스 각성 배너, 보상 3장 선택 오버레이, 패배 요약·"이 층 다시 도전"/"처음부터", 보스 결과(별 1~3·"한 판 더"/"타이틀로"), 10초 idle·H·버튼 힌트(카드 금색 테두리), 연속 2회 방어 실패 자동 힌트, 분수 합 도감 즉시 등록
+- `scripts/card_view.gd`: 희귀도 배지를 오른쪽 위로 옮겨 설명 문구와 겹치지 않게 함
+- `scripts/card_db.gd`: 도감 카드 순서를 수호(작은 값 → 큰 값) → 드로우 → 오라로 정렬
+- `project.godot`: 자동 로드 `SettingsData`·`SaveGame`·`RunState` 등록, 메인 씬 `res://scenes/title.tscn`
+
+### 검증
+- `bash tests/run_all.sh` → 7개 스위트 484개 통과
+- 우회(큰 방패만, 300런): 승리 0 · 패배 300, 정상 정확 조합 정책(100런): 99승 1패
+- godot-ai MCP 실제 입력: 타이틀→1층 클리어→보상→2층 재도전·패배 요약→보스 각성·흡수→★★★ 결과→한 판 더→타이틀→도감→10초 자동 힌트
+
 ## v0.4.0 — 2026-12-17 (Phase 2: 전투 규칙 + 그레이박스)
 
 ### 추가

@@ -1,7 +1,7 @@
 # 분수 마법 카드 배틀: 균형의 탑 (Fractional Spire)
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
-> **현재 상태 (2026-12-17):** **Phase 0~2 완료** — 프로젝트 초기화, `Frac` 분수 연산(테스트 53개), Deckbuilder Kit 해부·경로 B 결정, 콘텐츠 데이터 로더(111개), `BattleRules` 판정·카드·보상·힌트 탐색(95+76개), 몬테카를로 밸런스 시뮬레이션(29개, `docs/balance-sim.md` — 드로우 6장으로 조정), **그레이박스 전투 화면**(`scenes/battle.tscn`, 1층 실제 입력 클리어·패배·재시작 확인). 구현 진행 중(Phase 3부터 이어서).
+> **현재 상태 (2026-12-17):** **Phase 0~3 완료** — 프로젝트 초기화, `Frac` 분수 연산, Deckbuilder Kit 해부·경로 B 결정, 콘텐츠 데이터 로더, `BattleRules` 판정·보상·힌트 탐색, 밸런스 시뮬레이션(드로우 6장 조정), **3개 층 연속 런**: 타이틀(`scenes/title.tscn`) → 전투(`scenes/battle.tscn`, 1층 슬라임 → 2층 골렘 → 3층 각성하는 탑지기) → 보상 3장 중 1장 → 결과(별 1~3·기록), 10초/H 힌트, 패배 요약·이 층 다시 도전, 세이브·분수 도감·업데이트 내역. 우회 검사 0승·정상 플레이 99/100런 승리(`docs/phase3-gate.md`). 자동 테스트 7개 스위트 484개 통과. 다음: Phase 4(손맛·프레젠테이션).
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
 ---
@@ -60,11 +60,17 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_hint_solver.gd
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_balance_sim.gd
 
-# 6) 전체 테스트 한 번에 실행
+# 6) 세이브·런 흐름 테스트 (46 + 74개)
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_save_game.gd
+"/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --headless --path . -s res://tests/test_run_flow.gd
+
+# 7) 전체 테스트 한 번에 실행 (7개 스위트, 484개 검사)
 bash tests/run_all.sh
 ```
 
-- 그레이박스 전투 조작(Phase 2): `1~9` 카드 사용, `E` 턴 종료, `H` 힌트, `R` 다시 시작. 마우스로 카드·버튼 클릭.
+- 게임 조작: `Enter`(타이틀 시작) · `1~9` 카드 사용 · `E` 턴 종료 · `H` 힌트(10초 idle 자동 힌트도 있음) · `R` 이 층 다시 도전/한 판 더 · `Esc` 모달 닫기. 마우스로 카드·버튼 클릭.
+- F5(메인 씬)는 `scenes/title.tscn`입니다. 타이틀에서 "탑에 오르기"로 시작합니다.
+- 구현 진행 기록은 [docs/UPDATELOG.md](docs/UPDATELOG.md), Phase 3 검증은 [docs/phase3-gate.md](docs/phase3-gate.md), 밸런스는 [docs/balance-sim.md](docs/balance-sim.md)를 보세요.
 
 - 참고: `addons/deckbuilder_kit/`·`addons/inventory_kit/`은 해부·참고용으로만 두고 게임 코드와 웹 빌드에는 사용하지 않습니다(경로 B — [docs/deckbuilder-anatomy.md](docs/deckbuilder-anatomy.md) §9).
 
