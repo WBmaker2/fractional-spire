@@ -18,6 +18,6 @@ jobs:
           chmod +x godot/Godot_v4.8-stable_linux.x86_64
           echo "GODOT_BIN=$PWD/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
       - name: Import project (headless)
-        run: "$GODOT_BIN" --headless --path . --import
+        run: $GODOT_BIN --headless --path . --import
       - name: Run all test suites
         run: bash tests/run_all.sh
