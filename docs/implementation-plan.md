@@ -225,7 +225,7 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 | Phase 2 전투 규칙 + 그레이박스 | ☑ 완료 (2026-12-17) — 드로우 6장 조정 |
 | Phase 3 학습 콘텐츠·런 흐름 | ☑ 완료 (2026-12-17) — 우회 0/300, 정상 99/100 |
 | Phase 4 손맛·프레젠테이션 | ☑ 완료 (2026-12-17) — 플러그인 직접 호출 0건 |
-| Phase 5 프레임·접근성·대화 | ☐ |
+| Phase 5 프레임·접근성·대화 | ☑ 완료 (2026-12-17) — 대화는 Dialogue Manager 런타임 + 자체 말풍선/타자기 블립 |
 | Phase 6 웹 빌드·QA·플레이테스트 | ☐ |
 
 > 각 Phase를 마칠 때마다 이 표를 갱신하고 `docs/UPDATELOG.md`·`CHANGELOG.md`에 기록합니다.

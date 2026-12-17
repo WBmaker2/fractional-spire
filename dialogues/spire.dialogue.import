@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://x3xkdbf66tbd"
+path="res://.godot/imported/spire.dialogue-ae1d3abc0567b4ef0f3d51e0105c2445.tres"
+
+[deps]
+
+source_file="res://dialogues/spire.dialogue"
+dest_files=["res://.godot/imported/spire.dialogue-ae1d3abc0567b4ef0f3d51e0105c2445.tres"]
+
+[params]
+
+defaults=true

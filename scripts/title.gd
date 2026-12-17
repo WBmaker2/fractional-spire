@@ -4,6 +4,8 @@ extends Control
 
 const SCENE_BATTLE := "res://scenes/battle.tscn"
 const UPDATES_PATH := "res://data/updates.json"
+const SETTINGS_SCENE := preload("res://scenes/settings.tscn")
+const CREDITS_SCENE := preload("res://scenes/credits.tscn")
 const DEN_COLORS := {
 	2: Color("3f8ee8"),
 	3: Color("2fa864"),
@@ -22,6 +24,9 @@ var _modal_open: bool = false
 var _modal_close_btn: Button
 var _card_db: CardDB
 var _sodam: Sodam
+var _settings_panel: Control
+var _credits_panel: Control
+var _overlay_open: bool = false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -38,6 +43,15 @@ func _ready() -> void:
 		})
 	_build_ui()
 	_build_modal()
+	# 설정·크레딧 오버레이 (모달 위에 열림)
+	_settings_panel = SETTINGS_SCENE.instantiate()
+	_settings_panel.name = "SettingsPanel"
+	add_child(_settings_panel)
+	_settings_panel.connect("closed", _on_overlay_closed)
+	_credits_panel = CREDITS_SCENE.instantiate()
+	_credits_panel.name = "CreditsPanel"
+	add_child(_credits_panel)
+	_credits_panel.connect("closed", _on_overlay_closed)
 	_refresh_best()
 	if SettingsData != null:
 		SettingsData.apply_text_scale(self)
@@ -203,11 +217,13 @@ func _build_ui() -> void:
 	add_child(row1)
 	var comp_button := UiKit.make_button("분수 도감", false, 20, Vector2(240, 48))
 	comp_button.name = "CompendiumButton"
+	UiKit.apply_icon(comp_button, "book", 20)
 	comp_button.pressed.connect(_open_compendium)
 	row1.add_child(comp_button)
 	var updates_button := UiKit.make_button("업데이트 내역", false, 20, Vector2(240, 48))
 	updates_button.name = "UpdatesButton"
-	updates_button.pressed.connect(_open_updates)
+	UiKit.apply_icon(updates_button, "info", 20)
+	updates_button.pressed.connect(_on_updates_pressed)
 	row1.add_child(updates_button)
 
 	var row2 := HBoxContainer.new()
@@ -216,13 +232,15 @@ func _build_ui() -> void:
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
 	row2.add_theme_constant_override("separation", 16)
 	add_child(row2)
-	var settings_button := UiKit.make_button("설정 (준비 중)", false, 17, Vector2(240, 44))
+	var settings_button := UiKit.make_button("설정", false, 18, Vector2(240, 44))
 	settings_button.name = "SettingsButton"
-	settings_button.disabled = true
+	UiKit.apply_icon(settings_button, "cog", 20)
+	settings_button.pressed.connect(_on_settings_pressed)
 	row2.add_child(settings_button)
-	var credits_button := UiKit.make_button("크레딧 (준비 중)", false, 17, Vector2(240, 44))
+	var credits_button := UiKit.make_button("크레딧", false, 18, Vector2(240, 44))
 	credits_button.name = "CreditsButton"
-	credits_button.disabled = true
+	UiKit.apply_icon(credits_button, "star", 20)
+	credits_button.pressed.connect(_on_credits_pressed)
 	row2.add_child(credits_button)
 
 	# 최고 기록
@@ -260,8 +278,24 @@ func _refresh_best() -> void:
 			star_text += "★" if i < stars else "☆"
 		_best_label.text = "최고 기록  %s  ·  클리어 %d회  ·  최소 턴 %d  ·  최다 완벽 방어 %d  ·  최다 남은 하트 %d" % [star_text, int(best.get("clears", 0)), int(best.get("min_turns", 0)), int(best.get("best_perfect", 0)), int(best.get("best_hearts_left", 0))]
 
+func _on_settings_pressed() -> void:
+	_overlay_open = true
+	_settings_panel.call("open")
+
+func _on_credits_pressed() -> void:
+	_overlay_open = true
+	_credits_panel.call("open", "credits")
+
+func _on_updates_pressed() -> void:
+	_overlay_open = true
+	_credits_panel.call("open", "updates")
+
+func _on_overlay_closed() -> void:
+	_overlay_open = false
+	_refresh_best()
+
 func _on_start_pressed() -> void:
-	if _modal_open:
+	if _modal_open or _overlay_open:
 		return
 	if has_node("/root/Transition") and Transition.is_busy():
 		return
@@ -287,7 +321,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_close_modal()
 		return
-	if _modal_open:
+	if _modal_open or _overlay_open:
 		return
 	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 		# 씬이 바뀌면 이 노드가 트리에서 빠지므로 입력 소비를 먼저 표시한다

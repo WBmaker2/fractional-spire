@@ -1,7 +1,7 @@
 # 분수 마법 카드 배틀: 균형의 탑 (Fractional Spire)
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
-> **현재 상태 (2026-12-17):** **Phase 0~4 완료** — 3개 층 연속 런(타이틀 → 전투 3층 → 보상 3장 중 1장 → 결과), 10초/H 힌트, 패배 요약·이 층 다시 도전, 세이브·분수 도감·업데이트 내역, 우회 0/300·정상 99/100 검증에 이어 **손맛·프레젠테이션**을 입혔다: `feel.gd` 래퍼(Spark·LabelUp·Juice·PulseLite 단일 호출 지점, 움직임 줄이기 존중), 코드 벡터 카드(호버 들림·힌트 금빛 펄스·사용 시 마법진으로 날아가는 연출), 밤의 탑 배경(아치 창·별·달·수정·마법진), 적 3종 코드 벡터(슬라임·골렘·각성 탑지기, 균형 파편·격파 연출), 소담(견습 마법사: idle·think·cast·cheer·worry), 합성 효과음 7종 + 배경 음악, Universal Transition 셰이더 전환, 별 팝·결과 프레임. 자동 테스트 7개 스위트 484개 통과. 다음: Phase 5(설정·접근성·크레딧·대화).
+> **현재 상태 (2026-12-17):** **Phase 0~5 완료** — 3개 층 연속 런, 10초/H 힌트, 보상·재도전·세이브·도감, `feel.gd` 손맛 연출(Spark·LabelUp·Juice·PulseLite), 코드 벡터 카드·적 3종·소담·마법진·탑 배경, 합성 효과음·배경 음악, 셰이더 전환에 이어 **설정·접근성·대화·크레딧**까지 완성: 설정(볼륨·움직임 줄이기·글자 크기 3단계·음소거·전체 화면·VSync), 일시정지(Esc), 키보드만으로 1층 클리어(←→+Enter·1~9·E·H·M·Esc), Dialogue Manager 대사(`dialogues/spire.dialogue`)와 타자기 블립 말풍선, 크레딧·업데이트 내역. 자동 테스트 9개 스위트 525개 통과. 다음: Phase 6(웹 빌드·QA·증거).
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
 ---
@@ -68,7 +68,7 @@ feel.gd, user_settings.gd, scene_transition.gd, tools/build_web.py, tests/ 패�
 bash tests/run_all.sh
 ```
 
-- 게임 조작: `Enter`(타이틀 시작) · `1~9` 카드 사용 · `E` 턴 종료 · `H` 힌트(10초 idle 자동 힌트도 있음) · `R` 이 층 다시 도전/한 판 더 · `Esc` 모달 닫기. 마우스로 카드·버튼 클릭.
+- 게임 조작: `Enter`(타이틀 시작·선택 카드 내기) · `←→`/`A·D` 카드 선택 · `1~9` 카드 사용 · `E` 턴 종료 · `H` 힌트(10초 idle 자동 힌트도 있음) · `R` 이 층 다시 도전/한 판 더 · `Esc` 일시정지·모달 닫기 · `M` 음소거. 마우스/터치로 카드·버튼 클릭.
 - F5(메인 씬)는 `scenes/title.tscn`입니다. 타이틀에서 "탑에 오르기"로 시작합니다.
 - 구현 진행 기록은 [docs/UPDATELOG.md](docs/UPDATELOG.md), Phase 3 검증은 [docs/phase3-gate.md](docs/phase3-gate.md), 밸런스는 [docs/balance-sim.md](docs/balance-sim.md)를 보세요.
 

@@ -22,6 +22,7 @@ var pending_rewards: Array[String] = []
 var last_reward_floor: int = 0
 var last_result: Dictionary = {}
 var floor_snapshot: Dictionary = {}
+var first_over_seen: bool = false
 
 func _ready() -> void:
 	ensure_dbs()
@@ -60,6 +61,7 @@ func start_new_run(seed_value: int = -1) -> void:
 	pending_rewards.clear()
 	last_reward_floor = 0
 	last_result = {}
+	first_over_seen = false
 	_capture_snapshot()
 	var save := _save_node()
 	if save != null:

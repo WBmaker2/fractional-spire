@@ -73,6 +73,9 @@ func play_sound(path: String, pitch: float = 1.0, volume: float = 0.8) -> void:
 	if has_node("/root/Audio"):
 		Audio.play(path, true, pitch, volume)
 
+func blip(pitch: float = 1.12, volume: float = 0.4) -> void:
+	play_sound("res://sounds/dialogue_blip.ogg", pitch, volume)
+
 # --- Spark / Juice / LabelUp (모두 Feel 안에서만) ---
 
 func burst(pos: Vector2, preset_or_cfg: Variant = "spark", overrides: Dictionary = {}) -> void:

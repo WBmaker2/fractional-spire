@@ -1,5 +1,26 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.7.0 — 2026-12-17 (Phase 5: 프레임·접근성·대화)
+
+### 추가
+- 애드온: `settings_menu` (SettingsManager), `dialogue_manager` v4.2.0, `art/icons/`(@icons SVG 13종)
+- `scripts/settings_panel.gd`, `scenes/settings.tscn`: 설정 오버레이(볼륨·음소거·움직임 줄이기·글자 크기·전체 화면·VSync·기본값)
+- `scripts/credits_panel.gd`, `scenes/credits.tscn`: 크레딧·업데이트 내역 탭 오버레이
+- `dialogues/spire.dialogue`: 층 시작 3종·첫 과잉 방어·보스 각성·승리·패배 대사(소담)
+- `tests/test_dialogue.gd`(24개), `tests/test_prefs.gd`(17개)
+- `CREDITS.md`: 사용 에셋·라이선스(CC BY 4.0 문구 포함)·AI 고지·직접 만든 요소
+
+### 변경
+- `scripts/battle.gd`: 일시정지 오버레이(Esc — 계속하기·이 층 다시 도전·설정·타이틀로), ←→/A·D 카드 선택 + Enter 사용, HUD 조작 안내, Dialogue Manager 대사 + 타자기 블립(층 배너·각성 배너·첫 과잉 방어 말풍선·승리/패배 오버레이), 설정 패널 연결
+- `scripts/title.gd`: 설정·크레딧·업데이트 내역 버튼 활성화(설정/크레딧 오버레이, 업데이트는 크레딧 패널 탭), @icons 아이콘 적용
+- `scripts/run_state.gd`: `first_over_seen`(런당 첫 과잉 방어 설명 1회)
+- `scripts/feel.gd`: `blip()` 타자기 블립 소리
+- `project.godot`: 자동 로드 `SettingsManager`·`DialogueManager` 추가, 플러그인 `settings_menu`·`dialogue_manager` On, `[settings_menu]` 오디오 버스 설정
+
+### 검증
+- `bash tests/run_all.sh` → 9개 스위트 525개 통과
+- godot-ai MCP: 설정 토글·저장, 크레딧·업데이트 탭, 대화 타자기, 일시정지→설정→닫기, 키보드만으로 1층 클리어, 마우스 카드·보상 선택, 첫 과잉 방어 말풍선, 움직임 줄이기 정상 동작
+
 ## v0.6.0 — 2026-12-17 (Phase 4: 손맛·프레젠테이션)
 
 ### 추가

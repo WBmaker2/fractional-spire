@@ -19,6 +19,8 @@ boot_splash/bg_color=Color(0.0901961, 0.101961, 0.207843, 1)
 
 [autoload]
 
+SettingsManager="*res://addons/settings_menu/SettingsManager.gd"
+DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
 SettingsData="*res://scripts/user_settings.gd"
 SaveGame="*res://scripts/save_game.gd"
 RunState="*res://scripts/run_state.gd"
@@ -40,14 +42,22 @@ window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/saltmire_spark/plugin.cfg", "res://addons/godotx_label_up/plugin.cfg", "res://addons/saltmire_juice/plugin.cfg", "res://addons/pulselite_ui/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/saltmire_spark/plugin.cfg", "res://addons/godotx_label_up/plugin.cfg", "res://addons/saltmire_juice/plugin.cfg", "res://addons/pulselite_ui/plugin.cfg", "res://addons/settings_menu/plugin.cfg", "res://addons/dialogue_manager/plugin.cfg")
 
 [gui]
 
 theme/custom_font="res://assets/fonts/NotoSansKR-Regular.ttf"
+
+[internationalization]
+
+locale/translations_pot_files=PackedStringArray("res://dialogues/spire.dialogue")
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.0901961, 0.101961, 0.207843, 1)
+
+[settings_menu]
+
+localization/builtin_french=false

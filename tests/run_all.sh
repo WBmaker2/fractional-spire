@@ -13,6 +13,8 @@ tests=(
   test_balance_sim
   test_save_game
   test_run_flow
+  test_dialogue
+  test_prefs
 )
 fail=0
 for t in "${tests[@]}"; do

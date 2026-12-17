@@ -21,6 +21,17 @@ const COL_MUTED := Color("9aa0c0")
 const COL_DANGER := Color("ef6b6b")
 const SCENE_BATTLE := "res://scenes/battle.tscn"
 const SCENE_TITLE := "res://scenes/title.tscn"
+const SETTINGS_SCENE := preload("res://scenes/settings.tscn")
+const DIALOGUE_PATH := "res://dialogues/spire.dialogue"
+const FALLBACK_LINES := {
+	"floor1_start": "공격과 똑같은 합의 방패를 만들면 완벽 방어야!",
+	"floor2_start": "1과 1/4은 5/4와 같아. 대분수도 통분하면 정확히 막을 수 있어!",
+	"floor3_start": "탑의 마지막 수호자야. 이제 분모가 다른 대분수 공격이 와. 침착하게 맞춰 보자!",
+	"first_over": "넘친 방패는 적이 흡수해서 다음 공격에 더해져! 방패 합이 공격과 딱 같아야 완벽 방어야.",
+	"boss_awaken": "탑지기가 각성했어! 이제 분모를 6이나 3으로 맞춰 봐!",
+	"victory": "탑의 균형을 되찾았어! 멋진 통분이었어!",
+	"defeat": "괜찮아. 왜 어긋났는지 확인하고 이 층에 다시 도전해 보자!",
+}
 
 var card_db: CardDB
 var enemy_db: EnemyDB
@@ -106,6 +117,21 @@ var _camera: Camera2D
 var _backdrop: BattleBackdrop
 var _magic_circle: MagicCircle
 var _sodam: Sodam
+# --- Phase 5: 일시정지·설정·대화·키보드 선택 ---
+var _settings_panel: Control
+var _pause_layer: Control
+var _pause_summary: Label
+var _pause_resume_btn: Button
+var _pause_open: bool = false
+var _selected_index: int = 0
+var _speech_panel: PanelContainer
+var _speech_label: Label
+var _speech_tween: Tween
+var _speech_type_tween: Tween
+var _banner_type_tween: Tween
+var _speech_token: int = 0
+var _banner_type_token: int = 0
+var _dialogue_resource: Resource
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -122,6 +148,10 @@ func _ready() -> void:
 	hint_idle_seconds = tower_db.hint_idle_seconds()
 	_build_ui()
 	_build_overlay()
+	_build_pause_layer()
+	_settings_panel = SETTINGS_SCENE.instantiate()
+	_settings_panel.name = "SettingsPanel"
+	add_child(_settings_panel)
 	enemy_awakened.connect(_on_enemy_awakened)
 	# 런 상태와 연결 (타이틀을 거치지 않고 이 씬을 바로 실행해도 시작 덱으로 런을 만든다)
 	RunState.card_db = card_db
@@ -138,9 +168,11 @@ func _ready() -> void:
 		_sodam.set_base_state("worry" if hearts <= 1 else "think")
 
 func _process(delta: float) -> void:
-	if outcome != "" or _busy or _ending_turn:
+	if outcome != "" or _busy or _ending_turn or _pause_open:
 		return
 	if _overlay != null and _overlay.visible:
+		return
+	if _settings_panel != null and _settings_panel.visible:
 		return
 	if turn_number <= 0 or hand.is_empty():
 		return
@@ -221,6 +253,12 @@ func start_battle(p_floor: int = 1, p_hearts: int = -1, p_deck: Array = [], p_se
 	_log("%s 등장! 균형 %d" % [str(enemy.get("name", "")), balance])
 	if _overlay != null:
 		_overlay.visible = false
+	if _pause_layer != null:
+		_pause_layer.visible = false
+	if _speech_panel != null:
+		_speech_panel.visible = false
+	_pause_open = false
+	_selected_index = 0
 	_overlay_primary_action = Callable()
 	_start_player_turn(true)
 	_refresh_all()
@@ -233,6 +271,7 @@ func _start_player_turn(is_first: bool) -> void:
 	hinted_cards.clear()
 	hinted_aura = -1
 	hint_idle_timer = 0.0
+	_selected_index = 0
 	if not is_first:
 		_draw_cards(draw_per_turn)
 	var base: Dictionary = EnemyDB.intent_at(enemy, balance, cycle_idx)
@@ -272,7 +311,7 @@ func _shuffle_ids(arr: Array[String]) -> void:
 
 ## 손패에서 카드 1장 사용. 성공하면 true.
 func request_play_card(hand_index: int) -> bool:
-	if outcome != "" or _busy or _ending_turn or _overlay.visible:
+	if outcome != "" or _busy or _ending_turn or _overlay.visible or _pause_open:
 		return false
 	if hand_index < 0 or hand_index >= hand.size():
 		return false
@@ -324,6 +363,7 @@ func request_play_card(hand_index: int) -> bool:
 		if _sodam != null:
 			_sodam.react("cast", 0.4)
 	discard_pile.append(card_id)
+	_selected_index = clampi(_selected_index, 0, maxi(0, hand.size() - 1))
 	_fly_card_ghost(ghost_rect, card_data, kind)
 	hinted_cards.clear()
 	hinted_aura = -1
@@ -372,7 +412,7 @@ func _fly_card_ghost(rect: Rect2, card_data: Dictionary, kind: String) -> void:
 
 ## 턴 종료 → 방어 판정 → 다음 턴(또는 승리/패배·보상·결과). 성공하면 true.
 func request_end_turn() -> bool:
-	if outcome != "" or _busy or _ending_turn or _overlay.visible:
+	if outcome != "" or _busy or _ending_turn or _overlay.visible or _pause_open:
 		return false
 	if hand.is_empty() and played_plays.is_empty():
 		# 빈 손으로 턴 종료도 허용 (0 방패)
@@ -422,6 +462,9 @@ func request_end_turn() -> bool:
 			_set_feedback(text, COL_ROSE)
 			_log(text)
 			miss_log.append({"result": "over", "intent": current_intent.duplicate(), "shield": shield.duplicate(), "diff": diff.duplicate()})
+			if run_mode and not RunState.first_over_seen:
+				RunState.first_over_seen = true
+				_show_speech("first_over", 3.8)
 			if _magic_circle != null:
 				_magic_circle.pulse(0.35)
 			if _sodam != null:
@@ -502,7 +545,7 @@ func request_end_turn() -> bool:
 
 ## 힌트 표시. explain=true면 연속 실패 뒤 소담 설명 톤, auto=true면 10초 idle 자동 힌트.
 func request_hint(explain: bool = false, auto: bool = false) -> bool:
-	if outcome != "" or _busy or _ending_turn or _overlay.visible:
+	if outcome != "" or _busy or _ending_turn or _overlay.visible or _pause_open:
 		return false
 	hint_idle_timer = 0.0
 	var need: Dictionary = Frac.sub_f(current_intent, shield)
@@ -773,9 +816,13 @@ func _on_reward_card_pressed(view: CardView) -> void:
 		_change_scene(SCENE_BATTLE)
 
 func _show_final_result_overlay(fin: Dictionary) -> void:
+	var vline: Dictionary = await _get_dialogue("victory")
+	if not is_inside_tree():
+		return
+	var victory_text: String = str(vline.get("text", ""))
 	_clear_overlay()
 	_overlay_card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_GOLD, 3, 24, 26))
-	_set_overlay_card_size(Vector2(680, 520))
+	_set_overlay_card_size(Vector2(720, 560))
 	var stars: int = int(fin.get("stars", 1))
 	_overlay_title = _overlay_make_title("탑의 균형을 되찾았어요!", COL_GOLD, 34)
 	var star_text: String = ""
@@ -793,6 +840,8 @@ func _show_final_result_overlay(fin: Dictionary) -> void:
 		star_tween.tween_property(star_label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var detail: String = "남은 수정 심장 %d / %d\n완벽 방어 %d회 · 과잉 방어 %d회 · 방어 실패 %d회\n클리어 턴 %d · 힌트 %d회" % [int(fin.get("hearts", 0)), max_hearts, int(fin.get("perfect", 0)), int(fin.get("over", 0)), int(fin.get("under", 0)), int(fin.get("turns", 0)), int(fin.get("hints_used", 0))]
 	_overlay_detail = _overlay_make_label(detail, 21, COL_CREAM)
+	if not victory_text.is_empty():
+		_overlay_make_label("소담: " + victory_text, 18, COL_MINT)
 	var best_label: Label
 	if bool(fin.get("best_updated", false)):
 		best_label = _overlay_make_label("새 최고 기록!", 20, COL_MINT)
@@ -821,12 +870,18 @@ func _show_final_result_overlay(fin: Dictionary) -> void:
 	Feel.wire_buttons(_overlay_box)
 
 func _show_defeat_overlay(summary: Dictionary) -> void:
+	var dline: Dictionary = await _get_dialogue("defeat")
+	if not is_inside_tree():
+		return
+	var defeat_text: String = str(dline.get("text", ""))
 	_clear_overlay()
 	_overlay_card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_ROSE, 3, 24, 26))
-	_set_overlay_card_size(Vector2(760, 540))
+	_set_overlay_card_size(Vector2(780, 580))
 	_overlay_title = _overlay_make_title("패배…", COL_ROSE, 42)
 	var detail: String = "수정 심장이 모두 깨졌어요.\n완벽 방어 %d회 · 과잉 방어 %d회 · 방어 실패 %d회" % [int(summary.get("perfect", 0)), int(summary.get("over", 0)), int(summary.get("under", 0))]
 	_overlay_detail = _overlay_make_label(detail, 22, COL_CREAM)
+	if not defeat_text.is_empty():
+		_overlay_make_label("소담: " + defeat_text, 18, COL_MINT)
 	var missed: String = str(summary.get("most_missed", ""))
 	if not missed.is_empty():
 		var _miss_label := _overlay_make_label("가장 많이 어긋난 계산: " + missed, 19, COL_GOLD)
@@ -868,14 +923,209 @@ func _show_simple_end_overlay(p_outcome: String) -> void:
 	_overlay.visible = true
 
 # ============================================================================
+# 일시정지 (Phase 5 Step 5.5) — 계속 · 이 층 다시 도전 · 설정 · 타이틀
+# ============================================================================
+
+func _build_pause_layer() -> void:
+	_pause_layer = Control.new()
+	_pause_layer.name = "PauseLayer"
+	_pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.visible = false
+	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_pause_layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.04, 0.05, 0.12, 0.80)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_layer.add_child(dim)
+	var card := PanelContainer.new()
+	card.name = "PauseCard"
+	card.anchor_left = 0.5
+	card.anchor_right = 0.5
+	card.anchor_top = 0.5
+	card.anchor_bottom = 0.5
+	card.offset_left = -280.0
+	card.offset_right = 280.0
+	card.offset_top = -236.0
+	card.offset_bottom = 236.0
+	card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_GOLD, 3, 24, 26))
+	_pause_layer.add_child(card)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
+	box.add_child(_make_label("일시정지", 36, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	_pause_summary = _make_label("", 20, COL_CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	box.add_child(_pause_summary)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 6)
+	box.add_child(gap)
+	_pause_resume_btn = UiKit.make_button("계속하기 (Esc)", true, 22, Vector2(320, 56))
+	_pause_resume_btn.name = "PauseResume"
+	_pause_resume_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_pause_resume_btn.pressed.connect(_close_pause)
+	box.add_child(_pause_resume_btn)
+	UiKit.add_pulse(_pause_resume_btn)
+	var retry_btn := UiKit.make_button("이 층 다시 도전", false, 19, Vector2(320, 48))
+	retry_btn.name = "PauseRetry"
+	retry_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	retry_btn.pressed.connect(_on_pause_retry)
+	box.add_child(retry_btn)
+	var settings_btn := UiKit.make_button("설정", false, 19, Vector2(320, 48))
+	settings_btn.name = "PauseSettings"
+	settings_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	settings_btn.pressed.connect(_on_pause_settings)
+	box.add_child(settings_btn)
+	var title_btn := UiKit.make_button("타이틀로", false, 19, Vector2(320, 48))
+	title_btn.name = "PauseTitle"
+	title_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_btn.pressed.connect(_on_pause_title)
+	box.add_child(title_btn)
+	Feel.wire_buttons(box)
+
+func _open_pause() -> void:
+	if _pause_open or outcome != "" or _overlay.visible:
+		return
+	_pause_open = true
+	if _pause_summary != null:
+		_pause_summary.text = "%s · 수정 심장 %d · 균형 %d · %d턴" % [str(floor_def.get("name", "%d층" % floor_num)), hearts, balance, turn_number]
+	_pause_layer.visible = true
+	Feel.sfx(&"panel_open", -6.0)
+	if _pause_resume_btn != null:
+		_pause_resume_btn.grab_focus.call_deferred()
+
+func _close_pause() -> void:
+	if not _pause_open:
+		return
+	_pause_open = false
+	if _pause_layer != null:
+		_pause_layer.visible = false
+	Feel.sfx(&"panel_close", -6.0)
+	_refresh_hand()
+
+func _on_pause_retry() -> void:
+	_on_retry_floor()
+
+func _on_pause_settings() -> void:
+	if _settings_panel != null:
+		_settings_panel.call("open")
+
+func _on_pause_title() -> void:
+	_on_go_title()
+
+# ============================================================================
+# 대화 (Dialogue Manager .dialogue + 타자기 블립)
+# ============================================================================
+
+func _get_dialogue(cue: String) -> Dictionary:
+	if _dialogue_resource == null and ResourceLoader.exists(DIALOGUE_PATH):
+		var res: Resource = load(DIALOGUE_PATH) as Resource
+		if res != null:
+			_dialogue_resource = res
+	if _dialogue_resource != null and has_node("/root/DialogueManager"):
+		var dm: Node = get_node("/root/DialogueManager")
+		var line_obj: Variant = await dm.call("get_next_dialogue_line", _dialogue_resource, cue)
+		if line_obj != null and typeof(line_obj) == TYPE_OBJECT:
+			var text_v: Variant = (line_obj as Object).get("text")
+			var char_v: Variant = (line_obj as Object).get("character")
+			var text_s: String = str(text_v).strip_edges() if text_v != null else ""
+			if not text_s.is_empty():
+				var speaker_s: String = str(char_v).strip_edges() if char_v != null else "소담"
+				if speaker_s.is_empty():
+					speaker_s = "소담"
+				return {"speaker": speaker_s, "text": text_s}
+	return {"speaker": "소담", "text": str(FALLBACK_LINES.get(cue, ""))}
+
+func _typewrite_banner(text: String) -> void:
+	_banner_type_token += 1
+	var token: int = _banner_type_token
+	if _banner_type_tween != null and _banner_type_tween.is_valid():
+		_banner_type_tween.kill()
+	_banner_line.text = text
+	if SettingsData.reduced_motion:
+		_banner_line.visible_ratio = 1.0
+		return
+	_banner_line.visible_ratio = 0.0
+	var total: float = clampf(float(text.length()) * 0.026, 0.25, 1.5)
+	_banner_type_tween = create_tween()
+	_banner_type_tween.tween_property(_banner_line, "visible_ratio", 1.0, total)
+	_play_blips(text, total, token, true)
+
+func _typewrite_speech(text: String) -> void:
+	_speech_token += 1
+	var token: int = _speech_token
+	if _speech_type_tween != null and _speech_type_tween.is_valid():
+		_speech_type_tween.kill()
+	_speech_label.text = text
+	if SettingsData.reduced_motion:
+		_speech_label.visible_ratio = 1.0
+		return
+	_speech_label.visible_ratio = 0.0
+	var total: float = clampf(float(text.length()) * 0.03, 0.25, 1.6)
+	_speech_type_tween = create_tween()
+	_speech_type_tween.tween_property(_speech_label, "visible_ratio", 1.0, total)
+	_play_blips(text, total, token, false)
+
+func _play_blips(text: String, total: float, token: int, is_banner: bool) -> void:
+	var count: int = clampi(text.length() / 3, 3, 12)
+	var gap: float = total / float(maxi(1, count))
+	for i in range(count):
+		await get_tree().create_timer(gap).timeout
+		if not is_inside_tree():
+			return
+		if is_banner and token != _banner_type_token:
+			return
+		if not is_banner and token != _speech_token:
+			return
+		Feel.blip(1.12, 0.36)
+
+func _show_speech(cue: String, hold: float = 3.4) -> void:
+	var line: Dictionary = await _get_dialogue(cue)
+	if not is_inside_tree():
+		return
+	var text: String = str(line.get("text", ""))
+	if text.is_empty() or _speech_panel == null:
+		return
+	if _speech_tween != null and _speech_tween.is_valid():
+		_speech_tween.kill()
+	_speech_panel.visible = true
+	_speech_panel.modulate = Color(1, 1, 1, 1)
+	_typewrite_speech(text)
+	_speech_tween = create_tween()
+	_speech_tween.tween_interval(hold)
+	_speech_tween.tween_property(_speech_panel, "modulate:a", 0.0, 0.4)
+	_speech_tween.tween_callback(func() -> void: _speech_panel.visible = false)
+
+# ============================================================================
 # 입력
 # ============================================================================
+
+func _move_selection(delta: int) -> void:
+	if hand.is_empty():
+		return
+	_selected_index = posmod(_selected_index + delta, hand.size())
+	Feel.sfx(&"button_hover", -10.0)
+	_refresh_hand()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
+		return
+	# 설정 패널이 열려 있으면 Esc는 설정 패널이 처리한다
+	if _settings_panel != null and _settings_panel.visible:
+		return
+	if key.keycode == KEY_ESCAPE:
+		if _overlay.visible:
+			return
+		get_viewport().set_input_as_handled()
+		if _pause_open:
+			_close_pause()
+		else:
+			_open_pause()
+		return
+	if _pause_open:
 		return
 	if key.keycode == KEY_R:
 		# 씬 전환으로 이 노드가 트리에서 빠질 수 있으므로 입력 소비를 먼저 표시한다
@@ -895,6 +1145,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_H:
 			get_viewport().set_input_as_handled()
 			request_hint()
+		KEY_LEFT, KEY_A:
+			get_viewport().set_input_as_handled()
+			_move_selection(-1)
+		KEY_RIGHT, KEY_D:
+			get_viewport().set_input_as_handled()
+			_move_selection(1)
+		KEY_ENTER, KEY_KP_ENTER:
+			if not hand.is_empty() and not _ending_turn:
+				get_viewport().set_input_as_handled()
+				request_play_card(_selected_index)
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			var idx: int = int(key.keycode) - int(KEY_1)
 			if idx < hand.size():
@@ -971,6 +1231,9 @@ func _build_ui() -> void:
 	_piles_label = _make_label("뽑을 카드 0 · 버린 카드 0", 14, COL_MUTED)
 	for l in [_floor_label, _hearts_label, _energy_label, _piles_label]:
 		hud_box.add_child(l)
+	var controls_label := _make_label("←→+Enter 카드 · E 종료 · H 힌트 · Esc 일시정지", 12, Color("7f86aa"))
+	controls_label.name = "ControlsHint"
+	hud_box.add_child(controls_label)
 
 	# 적 화면 (상단 가운데)
 	_enemy_view = EnemyView.new()
@@ -1091,6 +1354,30 @@ func _build_ui() -> void:
 	_sodam.offset_bottom = 396.0
 	add_child(_sodam)
 
+	# 소담 말풍선 (첫 과잉 방어 설명 등 — 오른쪽 위, 소담 위)
+	_speech_panel = PanelContainer.new()
+	_speech_panel.name = "SpeechBubble"
+	_speech_panel.anchor_left = 1.0
+	_speech_panel.anchor_right = 1.0
+	_speech_panel.offset_left = -306.0
+	_speech_panel.offset_right = -12.0
+	_speech_panel.offset_top = 12.0
+	_speech_panel.offset_bottom = 142.0
+	_speech_panel.add_theme_stylebox_override("panel", _panel_style(Color("fff4d6"), COL_GOLD, 3, 18, 12))
+	_speech_panel.visible = false
+	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_speech_panel)
+	var speech_box := VBoxContainer.new()
+	speech_box.add_theme_constant_override("separation", 2)
+	speech_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speech_panel.add_child(speech_box)
+	speech_box.add_child(_make_label("소담", 14, Color("8a6a1f")))
+	_speech_label = _make_label("", 16, COL_INK)
+	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speech_label.custom_minimum_size = Vector2(258, 0)
+	_speech_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	speech_box.add_child(_speech_label)
+
 	# 층 시작·각성 배너 (잠깐 나타났다 사라짐)
 	_banner = PanelContainer.new()
 	_banner.name = "Banner"
@@ -1194,33 +1481,44 @@ func _on_enemy_awakened(cycle: Dictionary) -> void:
 		line = "탑지기가 각성했어요! 이제 분모가 다른 대분수 공격이 와요."
 	_log(line)
 	_set_feedback(line, COL_ROSE)
-	_show_banner("탑지기 각성!", "소담: " + line, COL_ROSE, 2.0)
+	_show_awaken_banner()
 	Feel.enemy_awaken(_camera, Vector2(640, 168))
 	if _sodam != null:
 		_sodam.react("worry", 1.1)
 	if _magic_circle != null:
 		_magic_circle.pulse(1.0)
 
+func _show_awaken_banner() -> void:
+	var dline: Dictionary = await _get_dialogue("boss_awaken")
+	if not is_inside_tree():
+		return
+	var text: String = str(dline.get("text", ""))
+	if text.is_empty():
+		text = str(enemy.get("awaken_line", ""))
+	_show_banner("탑지기 각성!", "소담: " + text, COL_ROSE, 2.8)
+
 func _show_floor_banner() -> void:
 	var title_text: String = str(floor_def.get("name", "%d층" % floor_num))
-	var rule: String = str(floor_def.get("rule", ""))
-	var intro: String = str(enemy.get("intro", ""))
-	var line_text: String = ""
-	if not rule.is_empty():
-		line_text = "소담: " + rule
-	elif not intro.is_empty():
-		line_text = "소담: " + intro
-	_show_banner(title_text, line_text, COL_GOLD, 1.8)
+	var line: Dictionary = await _get_dialogue("floor%d_start" % floor_num)
+	if not is_inside_tree():
+		return
+	var text: String = str(line.get("text", ""))
+	if text.is_empty():
+		text = str(floor_def.get("rule", ""))
+		if text.is_empty():
+			text = str(enemy.get("intro", ""))
+	var speaker: String = str(line.get("speaker", "소담"))
+	_show_banner(title_text, "%s: %s" % [speaker, text], COL_GOLD, 2.7)
 
 func _show_banner(title_text: String, line_text: String, color: Color, hold: float = 1.6) -> void:
 	if _banner == null:
 		return
 	_banner_title.text = title_text
 	_banner_title.add_theme_color_override("font_color", color)
-	_banner_line.text = line_text
 	_banner.add_theme_stylebox_override("panel", _panel_style(Color(0.07, 0.08, 0.18, 0.95), color, 3, 22, 18))
 	_banner.visible = true
 	_banner.modulate = Color(1, 1, 1, 1)
+	_typewrite_banner(line_text)
 	if _banner_tween != null and _banner_tween.is_valid():
 		_banner_tween.kill()
 	_banner_tween = create_tween()
@@ -1317,7 +1615,7 @@ func _refresh_hand() -> void:
 		view.custom_minimum_size = Vector2(card_w, card_h)
 		view.size_flags_vertical = Control.SIZE_SHRINK_END
 		view.setup(card_data, i, int(card_data.get("cost", 0)) <= energy and outcome == "")
-		view.set_state(false, hinted_cards.has(i))
+		view.set_state(i == _selected_index and outcome == "" and not _pause_open, hinted_cards.has(i))
 		view.pressed.connect(_on_card_pressed)
 		_hand_box.add_child(view)
 	if _feedback_label != null:
