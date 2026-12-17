@@ -3,6 +3,9 @@ extends Control
 ## 소담 — 견습 마법사 마스코트 (코드 벡터, Phase 4 Step 4.5)
 ## 뾰족 모자 · 지팡이 · 망토. 상태: idle · think · cast · cheer · worry
 ## 움직임 줄이기면 둥둥·점프·기울임·떨림 같은 장식 모션을 끈다.
+## 클릭하면 clicked 시그널을 보낸다(전투에서 마지막 설명 다시 보기).
+
+signal clicked
 
 const SKIN := Color("ffe3c2")
 const SKIN_SHADE := Color("f2c9a0")
@@ -30,10 +33,22 @@ var _blinking: bool = false
 var _cast_flash: float = 0.0
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = Vector2(190, 240)
 	set_process(true)
 	_blink_t = 1.8 + randf() * 1.6
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			clicked.emit()
+			accept_event()
+	elif event is InputEventScreenTouch:
+		if (event as InputEventScreenTouch).pressed:
+			clicked.emit()
+			accept_event()
 
 ## 기본 상태 설정 (idle / think / worry)
 func set_base_state(new_base: String) -> void:
@@ -58,19 +73,26 @@ func _set_state_now(new_state: String) -> void:
 	_state_t = 0.0
 	queue_redraw()
 
+func _is_reduced() -> bool:
+	return bool(SettingsData.reduced_motion) if has_node("/root/SettingsData") else false
+
 func _process(delta: float) -> void:
-	_t += delta
+	var reduced: bool = _is_reduced()
+	if not reduced:
+		_t += delta
+		_blink_t -= delta
+		if _blink_t <= 0.0:
+			_blinking = not _blinking
+			_blink_t = 0.11 if _blinking else 1.8 + randf() * 2.4
 	_state_t += delta
 	_cast_flash = maxf(0.0, _cast_flash - delta * 2.4)
 	if _react_left > 0.0:
 		_react_left -= delta
 		if _react_left <= 0.0:
 			_set_state_now(base_state)
-	_blink_t -= delta
-	if _blink_t <= 0.0:
-		_blinking = not _blinking
-		_blink_t = 0.11 if _blinking else 1.8 + randf() * 2.4
-	queue_redraw()
+	# 움직임 줄이기에서는 매 프레임 다시 그리지 않고 상태가 바뀔 때만 그린다
+	if not reduced:
+		queue_redraw()
 
 func _star_at(pos: Vector2, radius: float, inner: float = 0.42, points: int = 8) -> PackedVector2Array:
 	var pts := PackedVector2Array()

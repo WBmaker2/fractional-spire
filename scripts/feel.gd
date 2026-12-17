@@ -76,6 +76,24 @@ func play_sound(path: String, pitch: float = 1.0, volume: float = 0.8) -> void:
 func blip(pitch: float = 1.12, volume: float = 0.4) -> void:
 	play_sound("res://sounds/dialogue_blip.ogg", pitch, volume)
 
+## 웹 브라우저 음성 합성(ko-KR)으로 힌트·판정을 읽어 준다. 설정 tts_enabled일 때만, 데스크톱에서는 무동작.
+func speak(text: String) -> void:
+	if text.is_empty() or not SettingsData.tts_enabled:
+		return
+	if not OS.has_feature("web"):
+		return
+	var clean: String = text.replace("\n", " ").replace("힌트:", "").strip_edges()
+	if clean.is_empty():
+		return
+	if not Engine.has_singleton("JavaScriptBridge"):
+		return
+	var js: Object = Engine.get_singleton("JavaScriptBridge")
+	if js == null or not js.has_method("eval"):
+		return
+	var payload: String = JSON.stringify(clean)
+	var code: String = "(()=>{try{if(!('speechSynthesis' in window))return false;window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(%s);u.lang='ko-KR';u.rate=0.95;window.speechSynthesis.speak(u);return true;}catch(e){return false;}})()" % payload
+	js.call("eval", code)
+
 # --- Spark / Juice / LabelUp (모두 Feel 안에서만) ---
 
 func burst(pos: Vector2, preset_or_cfg: Variant = "spark", overrides: Dictionary = {}) -> void:
@@ -221,13 +239,14 @@ func enemy_hit(camera: Camera2D, pos: Vector2) -> void:
 	burst(pos, "hit", {"amount": 10, "color": COL_CREAM, "color2": Color(1.0, 0.85, 0.4, 0.0)})
 	shake(camera, 0.12)
 
-func reward_pick(pos: Vector2, text: String = "+카드") -> void:
+func reward_pick(pos: Vector2, text: String = "+카드", show_pop: bool = true) -> void:
 	sfx(&"coin_pickup", -2.0)
 	play_sound(SFX_PERFECT, 1.3, 0.55)
 	if not effects_on():
 		return
 	burst(pos, "pickup", {"color": COL_GOLD, "amount": 20})
-	pop_text(pos + Vector2(0, -30), text, "perfect")
+	if show_pop:
+		pop_text(pos + Vector2(0, -30), text, "perfect")
 
 func victory(camera: Camera2D, center: Vector2) -> void:
 	sfx(&"reward", -2.0)

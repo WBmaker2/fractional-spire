@@ -16,6 +16,10 @@ const DEN_COLORS := {
 var _stars: Array = []
 var _t: float = 0.0
 var _start_button: Button
+var _start_detail: Label
+var _difficulty_btn: Button
+var _daily_btn: Button
+var _daily_mode: bool = false
 var _best_label: Label
 var _modal_layer: Control
 var _modal_card: PanelContainer
@@ -53,15 +57,19 @@ func _ready() -> void:
 	add_child(_credits_panel)
 	_credits_panel.connect("closed", _on_overlay_closed)
 	_refresh_best()
+	_refresh_mode_ui()
 	if SettingsData != null:
 		SettingsData.apply_text_scale(self)
+		if not SettingsData.changed.is_connected(_on_settings_changed):
+			SettingsData.changed.connect(_on_settings_changed)
 	Feel.wire_buttons(self)
 	set_process(true)
 
 func _process(delta: float) -> void:
+	if SettingsData != null and SettingsData.reduced_motion:
+		return
 	_t += delta
-	if SettingsData == null or not SettingsData.reduced_motion:
-		queue_redraw()
+	queue_redraw()
 
 # ============================================================================
 # 배경 그리기 — 밤하늘·별·달·균형의 탑
@@ -193,51 +201,69 @@ func _build_ui() -> void:
 	add_child(tagline)
 
 	# 시작 버튼 (다음 단계 — 펄스)
-	_start_button = UiKit.make_button("탑에 오르기", true, 32, Vector2(380, 74))
+	_start_button = UiKit.make_button("탑에 오르기", true, 30, Vector2(380, 70))
 	_start_button.name = "StartButton"
-	_start_button.position = Vector2(450, 236)
-	_start_button.size = Vector2(380, 74)
+	_start_button.position = Vector2(450, 230)
+	_start_button.size = Vector2(380, 70)
 	_start_button.pressed.connect(_on_start_pressed)
 	add_child(_start_button)
 	UiKit.add_pulse(_start_button)
 
-	var start_detail := UiKit.make_label("1층 분수 슬라임 → 2층 결정 골렘 → 3층 균열의 탑지기 · 한 판 5~8분", 17, UiKit.SOFT_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	start_detail.position = Vector2(240, 318)
-	start_detail.size = Vector2(800, 26)
-	start_detail.add_theme_color_override("font_outline_color", Color("0d1129"))
-	start_detail.add_theme_constant_override("outline_size", 4)
-	add_child(start_detail)
+	_start_detail = UiKit.make_label("1층 분수 슬라임 → 2층 결정 골렘 → 3층 균열의 탑지기 · 한 판 5~8분", 16, UiKit.SOFT_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_start_detail.name = "StartDetail"
+	_start_detail.position = Vector2(170, 306)
+	_start_detail.size = Vector2(940, 26)
+	_start_detail.add_theme_color_override("font_outline_color", Color("0d1129"))
+	_start_detail.add_theme_constant_override("outline_size", 4)
+	add_child(_start_detail)
+
+	# 난이도·오늘의 탑 선택 줄
+	var mode_row := HBoxContainer.new()
+	mode_row.name = "ModeRow"
+	mode_row.position = Vector2(370, 342)
+	mode_row.size = Vector2(540, 42)
+	mode_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_row.add_theme_constant_override("separation", 14)
+	add_child(mode_row)
+	_difficulty_btn = UiKit.make_button("난이도: 표준", false, 17, Vector2(256, 42))
+	_difficulty_btn.name = "DifficultyButton"
+	_difficulty_btn.pressed.connect(_on_difficulty_pressed)
+	mode_row.add_child(_difficulty_btn)
+	_daily_btn = UiKit.make_button("오늘의 탑: 꺼짐", false, 17, Vector2(240, 42))
+	_daily_btn.name = "DailyButton"
+	_daily_btn.pressed.connect(_on_daily_pressed)
+	mode_row.add_child(_daily_btn)
 
 	# 메뉴 버튼 2줄
 	var row1 := HBoxContainer.new()
-	row1.position = Vector2(380, 366)
-	row1.size = Vector2(520, 48)
+	row1.position = Vector2(380, 392)
+	row1.size = Vector2(520, 46)
 	row1.alignment = BoxContainer.ALIGNMENT_CENTER
 	row1.add_theme_constant_override("separation", 16)
 	add_child(row1)
-	var comp_button := UiKit.make_button("분수 도감", false, 20, Vector2(240, 48))
+	var comp_button := UiKit.make_button("분수 도감", false, 19, Vector2(240, 46))
 	comp_button.name = "CompendiumButton"
 	UiKit.apply_icon(comp_button, "book", 20)
 	comp_button.pressed.connect(_open_compendium)
 	row1.add_child(comp_button)
-	var updates_button := UiKit.make_button("업데이트 내역", false, 20, Vector2(240, 48))
+	var updates_button := UiKit.make_button("업데이트 내역", false, 19, Vector2(240, 46))
 	updates_button.name = "UpdatesButton"
 	UiKit.apply_icon(updates_button, "info", 20)
 	updates_button.pressed.connect(_on_updates_pressed)
 	row1.add_child(updates_button)
 
 	var row2 := HBoxContainer.new()
-	row2.position = Vector2(380, 424)
-	row2.size = Vector2(520, 44)
+	row2.position = Vector2(380, 446)
+	row2.size = Vector2(520, 42)
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
 	row2.add_theme_constant_override("separation", 16)
 	add_child(row2)
-	var settings_button := UiKit.make_button("설정", false, 18, Vector2(240, 44))
+	var settings_button := UiKit.make_button("설정", false, 17, Vector2(240, 42))
 	settings_button.name = "SettingsButton"
 	UiKit.apply_icon(settings_button, "cog", 20)
 	settings_button.pressed.connect(_on_settings_pressed)
 	row2.add_child(settings_button)
-	var credits_button := UiKit.make_button("크레딧", false, 18, Vector2(240, 44))
+	var credits_button := UiKit.make_button("크레딧", false, 17, Vector2(240, 42))
 	credits_button.name = "CreditsButton"
 	UiKit.apply_icon(credits_button, "star", 20)
 	credits_button.pressed.connect(_on_credits_pressed)
@@ -264,6 +290,56 @@ func _build_ui() -> void:
 	_sodam.size = Vector2(224, 262)
 	add_child(_sodam)
 	_sodam.set_base_state("idle")
+
+func _today_daily_key() -> String:
+	var clean: String = Time.get_date_string_from_system().replace("-", "").strip_edges()
+	var digits := ""
+	for ch in clean:
+		if ch >= "0" and ch <= "9":
+			digits += ch
+	return digits.substr(0, 8) if digits.length() >= 8 else digits
+
+func _on_settings_changed() -> void:
+	_refresh_mode_ui()
+	queue_redraw()
+
+func _refresh_mode_ui() -> void:
+	if _difficulty_btn == null or _daily_btn == null or _start_detail == null:
+		return
+	if _daily_mode:
+		var dkey: String = _today_daily_key()
+		_difficulty_btn.text = "난이도: 표준 (오늘의 탑)"
+		_difficulty_btn.disabled = true
+		_daily_btn.text = "오늘의 탑: 켜짐"
+		var daily: Dictionary = SaveGame.get_daily_best(dkey) if has_node("/root/SaveGame") else {}
+		if daily.is_empty():
+			_start_detail.text = "오늘의 탑 · 날짜 시드(%s)로 학급이 같은 보상에 도전 · 표준 난이도" % dkey
+		else:
+			var s_count: int = int(daily.get("stars", 0))
+			var s_txt := ""
+			for i in range(3):
+				s_txt += "★" if i < s_count else "☆"
+			_start_detail.text = "오늘의 탑(%s) · 오늘 최고 기록 %s · %d턴 · 완벽 방어 %d" % [dkey, s_txt, int(daily.get("turns", 0)), int(daily.get("perfect", 0))]
+	else:
+		_difficulty_btn.disabled = false
+		_difficulty_btn.text = "난이도: %s" % SettingsData.get_difficulty_label()
+		_daily_btn.text = "오늘의 탑: 꺼짐"
+		_start_detail.text = "%s · 1층 → 3층 균형의 탑 · 한 판 5~8분" % SettingsData.get_difficulty_detail()
+
+func _on_difficulty_pressed() -> void:
+	if _daily_mode:
+		return
+	SettingsData.cycle_difficulty()
+	_feel_click()
+	_refresh_mode_ui()
+
+func _feel_click() -> void:
+	Feel.sfx(&"button_click", -8.0)
+
+func _on_daily_pressed() -> void:
+	_daily_mode = not _daily_mode
+	Feel.sfx(&"button_click", -8.0)
+	_refresh_mode_ui()
 
 func _refresh_best() -> void:
 	if _best_label == null:
@@ -293,6 +369,7 @@ func _on_updates_pressed() -> void:
 func _on_overlay_closed() -> void:
 	_overlay_open = false
 	_refresh_best()
+	_refresh_mode_ui()
 
 func _on_start_pressed() -> void:
 	if _modal_open or _overlay_open:
@@ -302,7 +379,11 @@ func _on_start_pressed() -> void:
 	Feel.sfx(&"menu_confirm")
 	if _sodam != null:
 		_sodam.react("cheer", 0.6)
-	RunState.start_new_run()
+	if _daily_mode:
+		var dkey: String = _today_daily_key()
+		RunState.start_new_run(-1, "standard", true, dkey)
+	else:
+		RunState.start_new_run(-1, SettingsData.difficulty)
 	_go_battle()
 
 func _go_battle() -> void:
@@ -391,6 +472,13 @@ func _close_modal() -> void:
 	_modal_layer.visible = false
 	Feel.sfx(&"panel_close", -6.0)
 
+func _focus_modal_close_deferred() -> void:
+	_focus_modal_close.call_deferred()
+
+func _focus_modal_close() -> void:
+	if _modal_open and _modal_close_btn != null and is_instance_valid(_modal_close_btn) and _modal_close_btn.is_inside_tree():
+		_modal_close_btn.grab_focus()
+
 func _codex_value_text(card: Dictionary) -> String:
 	var kind: String = str(card.get("kind", "shield"))
 	if kind == "shield":
@@ -400,7 +488,7 @@ func _codex_value_text(card: Dictionary) -> String:
 	return "+%d" % int(card.get("draw", 1))
 
 func _open_compendium() -> void:
-	_open_modal("분수 도감", Vector2(1100, 640))
+	_open_modal("분수 도감", Vector2(1160, 686))
 	var groups: Array[Dictionary] = _card_db.codex_groups()
 	var collected_names: Dictionary = {}
 	for card_id in SaveGame.discovered_cards:
@@ -411,12 +499,14 @@ func _open_compendium() -> void:
 	for g in groups:
 		if collected_names.has(str(g.get("codex_id", ""))):
 			collected_count += 1
-	var section1 := UiKit.make_label("분수 카드  %d / %d 종 획득" % [collected_count, groups.size()], 21, UiKit.CREAM)
+	var section1 := UiKit.make_label("분수 카드  %d / %d 종 획득" % [collected_count, groups.size()], 20, UiKit.CREAM)
 	_modal_box.add_child(section1)
+	var codex_note := UiKit.make_label("잠긴 카드는 1·2층 클리어 보상(3장 중 1장)에서 얻을 수 있어요. 획득한 카드를 누르면 크게 볼 수 있어요.", 15, UiKit.MUTED)
+	_modal_box.add_child(codex_note)
 	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.columns = 8
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_modal_box.add_child(grid)
 	for g in groups:
@@ -424,10 +514,16 @@ func _open_compendium() -> void:
 		var cid: String = str(g.get("codex_id", ""))
 		var owned: bool = collected_names.has(cid)
 		var tile := PanelContainer.new()
-		tile.custom_minimum_size = Vector2(160, 142)
+		tile.custom_minimum_size = Vector2(126, 118)
+		tile.mouse_filter = Control.MOUSE_FILTER_STOP
+		if owned:
+			tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			tile.gui_input.connect(_on_codex_tile_gui.bind(g, owned))
 		var accent: Color = UiKit.MUTED
-		if str(card.get("kind", "")) == "shield" and DEN_COLORS.has(int(card.get("den", 0))):
-			accent = DEN_COLORS[int(card.get("den", 0))]
+		if str(card.get("kind", "")) == "shield" and DEN_COLORS.has(int(card.get("den", 8))):
+			accent = DEN_COLORS[int(card.get("den", 8))]
+		elif str(card.get("kind", "")) == "shield":
+			accent = Color("3f8ee8")
 		elif str(card.get("kind", "")) == "aura":
 			accent = UiKit.GOLD
 		elif str(card.get("kind", "")) == "draw":
@@ -439,40 +535,133 @@ func _open_compendium() -> void:
 		grid.add_child(tile)
 		var box := VBoxContainer.new()
 		box.alignment = BoxContainer.ALIGNMENT_CENTER
-		box.add_theme_constant_override("separation", 2)
+		box.add_theme_constant_override("separation", 1)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(box)
 		var value_text: String = _codex_value_text(card) if owned else "?"
-		var value_label := UiKit.make_label(value_text, 27, UiKit.INK if owned else UiKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		var value_label := UiKit.make_label(value_text, 24, UiKit.INK if owned else UiKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(value_label)
 		var name_text: String = str(g.get("name", "")) if owned else "미발견"
-		var name_label := UiKit.make_label(name_text, 13, UiKit.INK if owned else UiKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		var name_label := UiKit.make_label(name_text, 12, UiKit.INK if owned else UiKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(name_label)
 		var status_text: String = "획득!" if owned else "잠금"
-		var status_label := UiKit.make_label(status_text, 13, Color("1f7a5c") if owned else Color("5c648c"), HORIZONTAL_ALIGNMENT_CENTER)
+		var status_label := UiKit.make_label(status_text, 12, Color("1f7a5c") if owned else Color("5c648c"), HORIZONTAL_ALIGNMENT_CENTER)
+		status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(status_label)
 
 	var sep2 := HSeparator.new()
 	_modal_box.add_child(sep2)
 	var sums: Array[String] = SaveGame.discovered_sums.duplicate()
-	var section2 := UiKit.make_label("발견한 분수 합  %d개" % sums.size(), 21, UiKit.CREAM)
+	var section2 := UiKit.make_label("발견한 분수 합  %d개  (누르면 통분 과정을 볼 수 있어요)" % sums.size(), 20, UiKit.CREAM)
 	_modal_box.add_child(section2)
 	if sums.is_empty():
-		_modal_box.add_child(UiKit.make_label("완벽 방어를 하면 여기에 분수 합이 차곡차곡 기록돼요. (예: 1/2 + 1/3 = 5/6)", 18, UiKit.MUTED))
+		_modal_box.add_child(UiKit.make_label("완벽 방어를 하면 여기에 분수 합이 차곡차곡 기록돼요. (예: 1/2 + 1/3 = 5/6)", 17, UiKit.MUTED))
 	else:
 		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(0, 170)
+		scroll.custom_minimum_size = Vector2(0, 136)
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_modal_box.add_child(scroll)
 		var sums_grid := GridContainer.new()
 		sums_grid.columns = 3
-		sums_grid.add_theme_constant_override("h_separation", 26)
-		sums_grid.add_theme_constant_override("v_separation", 8)
+		sums_grid.add_theme_constant_override("h_separation", 14)
+		sums_grid.add_theme_constant_override("v_separation", 6)
 		scroll.add_child(sums_grid)
 		for key in sums:
 			var pretty: String = str(key).replace("+", " + ").replace("=", " = ")
-			sums_grid.add_child(UiKit.make_label(pretty, 20, UiKit.GOLD))
-	_modal_close_btn.grab_focus.call_deferred()
+			var sum_btn := UiKit.make_button(pretty, false, 17, Vector2(0, 38))
+			sum_btn.pressed.connect(_open_sum_detail.bind(str(key)))
+			sums_grid.add_child(sum_btn)
+	Feel.wire_buttons(_modal_box)
+	_focus_modal_close_deferred()
+
+func _on_codex_tile_gui(event: InputEvent, group: Dictionary, owned: bool) -> void:
+	if not owned:
+		return
+	var clicked := false
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		clicked = mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed
+	elif event is InputEventScreenTouch:
+		clicked = (event as InputEventScreenTouch).pressed
+	if clicked:
+		_open_card_preview(group)
+
+func _open_card_preview(group: Dictionary) -> void:
+	var card: Dictionary = group.get("card", {})
+	if card.is_empty():
+		return
+	_open_modal("카드 미리 보기", Vector2(620, 620))
+	var center := CenterContainer.new()
+	center.custom_minimum_size = Vector2(0, 340)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal_box.add_child(center)
+	var view := CardView.new()
+	view.custom_minimum_size = Vector2(232, 330)
+	view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	center.add_child(view)
+	view.setup(card, -1, true)
+	view.set_state(false, false)
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	var rarity: String = str(card.get("rarity", "common"))
+	var rarity_label: String = str(CardView.RARITY_LABELS.get(rarity, ""))
+	if rarity_label.is_empty():
+		rarity_label = "시작 카드"
+	var meta := "비용 %d마력 · %s · %s" % [int(card.get("cost", 0)), rarity_label, _codex_value_text(card)]
+	var meta_label := UiKit.make_label(meta, 18, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_modal_box.add_child(meta_label)
+	var desc := str(card.get("desc", ""))
+	if not desc.is_empty():
+		var desc_label := UiKit.make_label(desc, 20, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+		desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_modal_box.add_child(desc_label)
+	var how := "시작 덱에 들어 있는 카드예요." if _card_db.starter_ids().has(str(card.get("id", ""))) else "1·2층 클리어 보상(3장 중 1장)에서 얻을 수 있어요."
+	var how_label := UiKit.make_label(how, 16, UiKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_modal_box.add_child(how_label)
+	_focus_modal_close_deferred()
+
+func _parse_frac_token(token: String) -> Dictionary:
+	var t: String = token.strip_edges()
+	if t.contains("/"):
+		var parts: PackedStringArray = t.split("/")
+		if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+			return Frac.simplify(int(parts[0]), int(parts[1]))
+	elif t.is_valid_int():
+		return Frac.simplify(int(t), 1)
+	return Frac.zero()
+
+func _open_sum_detail(key: String) -> void:
+	_open_modal("분수 합 자세히 보기", Vector2(760, 500))
+	var left: String = key.get_slice("=", 0)
+	var pretty: String = key.replace("+", " + ").replace("=", " = ")
+	var plays: Array = []
+	for raw in left.split("+"):
+		var f: Dictionary = _parse_frac_token(str(raw))
+		plays.append({"base": f, "value": f})
+	var formula := UiKit.make_label(pretty, 34, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	formula.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_modal_box.add_child(formula)
+	_modal_box.add_child(HSeparator.new())
+	var conv: String = BattleRules.conversion_line(plays) if plays.size() >= 2 else ""
+	if not conv.is_empty():
+		var head := UiKit.make_label("통분 과정", 20, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+		_modal_box.add_child(head)
+		var conv_label := UiKit.make_label(conv, 26, UiKit.MINT, HORIZONTAL_ALIGNMENT_CENTER)
+		conv_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_modal_box.add_child(conv_label)
+		var explain := UiKit.make_label("분모를 같게 맞춘 뒤 분자끼리 더했어요.", 17, UiKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_modal_box.add_child(explain)
+	else:
+		var same := UiKit.make_label("분모가 같아요! 분모는 그대로 두고 분자끼리 더했어요.", 21, UiKit.MINT, HORIZONTAL_ALIGNMENT_CENTER)
+		same.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_modal_box.add_child(same)
+	var tip := UiKit.make_label("완벽 방어에 성공하면 이 계산이 분수 도감에 기록돼요.", 16, UiKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_modal_box.add_child(tip)
+	_focus_modal_close_deferred()
 
 func _open_updates() -> void:
 	_open_modal("업데이트 내역", Vector2(940, 640))
@@ -506,7 +695,7 @@ func _open_updates() -> void:
 				list.add_child(line)
 		var sep := HSeparator.new()
 		list.add_child(sep)
-	_modal_close_btn.grab_focus.call_deferred()
+	_focus_modal_close_deferred()
 
 func _load_updates() -> Array:
 	if not FileAccess.file_exists(UPDATES_PATH):

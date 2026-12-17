@@ -22,6 +22,7 @@ boot_splash/bg_color=Color(0.0901961, 0.101961, 0.207843, 1)
 SettingsManager="*res://addons/settings_menu/SettingsManager.gd"
 DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
 SettingsData="*res://scripts/user_settings.gd"
+OrientationGuard="*res://scripts/orientation_guard.gd"
 SaveGame="*res://scripts/save_game.gd"
 RunState="*res://scripts/run_state.gd"
 Spark="*res://addons/saltmire_spark/spark.gd"

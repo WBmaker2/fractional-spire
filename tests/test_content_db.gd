@@ -26,9 +26,9 @@ func _test_real_cards() -> void:
 	var db := CardDB.load_from_file()
 	check(db.load_ok, "cards.json 로드 성공")
 	check(db.warnings.is_empty(), "실제 cards.json에 경고 없음 (%s)" % str(db.warnings))
-	check(db.card_ids().size() == 17, "카드 항목 17개(시작 5 + 보상 12)")
+	check(db.card_ids().size() == 21, "카드 항목 21개(시작 5 + 보상 16)")
 	check(db.starter_ids().size() == 10, "시작 덱 10장")
-	check(db.reward_ids().size() == 12, "보상 풀 12종")
+	check(db.reward_ids().size() == 16, "보상 풀 16종")
 	check(db.reward_ids().size() == _unique_count(db.reward_ids()), "보상 풀 id 중복 없음")
 
 	var counts: Dictionary = {}
@@ -38,9 +38,9 @@ func _test_real_cards() -> void:
 	check(int(counts.get("s_third", 0)) == 2 and int(counts.get("s_sixth", 0)) == 1 and int(counts.get("s_focus", 0)) == 1, "시작 덱: 3분원 2 + 6분원 1 + 집중의 룬 1")
 	check(counts.size() == 5, "시작 덱은 5종으로 구성")
 
-	# 도감: 이름이 같은 추가 카드는 codex_id로 합쳐 12종
+	# 도감: 이름이 같은 추가 카드는 codex_id로 합쳐 16종
 	var groups := db.codex_groups()
-	check(groups.size() == 12, "도감 카드 12종(codex_id 묶음)")
+	check(groups.size() == 16, "도감 카드 16종(codex_id 묶음)")
 	var half_group: Dictionary = {}
 	for g in groups:
 		if str(g.get("codex_id", "")) == "half":
@@ -60,6 +60,15 @@ func _test_real_cards() -> void:
 	check(str(dbl.get("kind", "")) == "aura" and int(dbl.get("next_shield_multiplier", 0)) == 2 and int(dbl.get("cost", 0)) == 1, "r_double: 오라 ×2, 비용 1")
 	var tri := db.get_card("r_triple")
 	check(str(tri.get("kind", "")) == "aura" and int(tri.get("next_shield_multiplier", 0)) == 3 and int(tri.get("cost", 0)) == 2, "r_triple: 오라 ×3, 비용 2")
+	# v1.1 분모 8 가문·쌍둥이 룬
+	var eighth := db.get_card("r_eighth")
+	check(str(eighth.get("kind", "")) == "shield" and int(eighth.get("num", 0)) == 1 and int(eighth.get("den", 0)) == 8 and int(eighth.get("cost", -1)) == 0, "r_eighth: 1/8, 비용 0")
+	var three8 := db.get_card("r_three_eighths")
+	check(int(three8.get("num", 0)) == 3 and int(three8.get("den", 0)) == 8 and int(three8.get("cost", 0)) == 2 and str(three8.get("rarity", "")) == "uncommon", "r_three_eighths: 3/8, 비용 2, 고급")
+	var five8 := db.get_card("r_five_eighths")
+	check(int(five8.get("num", 0)) == 5 and int(five8.get("den", 0)) == 8 and int(five8.get("cost", 0)) == 2 and str(five8.get("rarity", "")) == "uncommon", "r_five_eighths: 5/8, 비용 2, 고급")
+	var twin := db.get_card("r_twin_runes")
+	check(str(twin.get("kind", "")) == "draw" and int(twin.get("draw", 0)) == 2 and int(twin.get("cost", 0)) == 1 and str(twin.get("rarity", "")) == "uncommon", "r_twin_runes: 드로우 2, 비용 1, 고급")
 
 	# 보상 풀 희귀도 분포와 가중치
 	var rarity_counts: Dictionary = {}
@@ -67,8 +76,8 @@ func _test_real_cards() -> void:
 		var c := db.get_card(id)
 		var r: String = str(c.get("rarity", ""))
 		rarity_counts[r] = int(rarity_counts.get(r, 0)) + 1
-	check(int(rarity_counts.get("common", 0)) == 7, "보상 풀 일반 7종")
-	check(int(rarity_counts.get("uncommon", 0)) == 4, "보상 풀 고급 4종")
+	check(int(rarity_counts.get("common", 0)) == 8, "보상 풀 일반 8종")
+	check(int(rarity_counts.get("uncommon", 0)) == 7, "보상 풀 고급 7종")
 	check(int(rarity_counts.get("rare", 0)) == 1, "보상 풀 희귀 1종")
 	var w1 := db.weights_for("floor1")
 	check(int(w1.get("common", 0)) == 62 and int(w1.get("uncommon", 0)) == 30 and int(w1.get("rare", 0)) == 8, "1층 가중치 62/30/8")

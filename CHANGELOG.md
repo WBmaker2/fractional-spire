@@ -1,5 +1,36 @@
 # 변경 이력 (CHANGELOG)
 
+## v1.0.0 — 2026-12-17 (개선 로드맵 전면 구현: 손패·힌트·도감·난이도·오늘의 탑·PWA)
+
+### 추가·개선
+- **손패 슬라이드·큐 클릭·자동 선택** (`scripts/battle.gd`): 수동 배치 `Hand`, 카드 uid 재사용, 0.16초 슬라이드, 이동 중 클릭 큐 처리(0.175초), 다음 카드 선택 이동, 움직임 줄이기 즉시 이동
+- **소담 다시 보기·일시정지 정보** (`battle.gd`, `sodam.gd`): 소담 클릭으로 마지막 설명 재표시, 말풍선 클릭 닫기, 일시정지에 규칙 요약·현재 덱 보기(RichTextLabel)
+- **세로 화면 안내** (`scripts/orientation_guard.gd`, `project.godot` 자동 로드): 세로 비율이면 "가로로 돌려 주세요" 오버레이·게임 일시정지, 가로 복귀 시 재개
+- **힌트·학습 보조** (`battle_rules.gd`, `battle.gd`, `user_settings.gd`): `max_shield`·`shortfall`·`conversion_line`·`explain_gap`, 막을 수 없는 턴 최대/부족 안내, 최소 초과 흡수 경고, 통분·오답 비교 줄, 단계별 힌트(`hint_progressive`), 통분 과정 보기(`show_steps`), 읽어 주기(`tts_enabled`·`Feel.speak`)
+- **도감·보상** (`title.gd`, `battle.gd`): 도감 8열 16종·잠금 안내·보유 카드 미리보기·분수 합 통분 상세, 보상 선택 "덱에 추가!" 토스트 0.85초, `Feel.reward_pick` 팝 제거 옵션
+- **카드 가독성** (`card_view.gd`): 설명 최소 12px·글자 크기 배율·축약 문구·종류 아이콘, `InputEventScreenTouch` 지원
+- **난이도·오늘의 탑·전이** (`run_state.gd`, `save_game.gd`, `title.gd`, `battle.gd`): 수련/표준/도전(하트 6/5/4, 도전 힌트 2회·자동 힌트 끔), 날짜 시드 오늘의 탑·날짜별 최고 기록, 보스 2페 첫 시도 정확 방어 기록·결과 표시, 세이브 v2(v1 자동 이전·`mode_clears`·`daily_best`·2페 누적 통계)
+- **콘텐츠 v1.1** (`data/cards.json`): `r_eighth`(1/8 비용 0)·`r_three_eighths`(3/8 비용 2)·`r_five_eighths`(5/8 비용 2)·`r_twin_runes`(드로우 2 비용 1) → 도감 16종·카드 21항목·보상 16종
+- **설정 화면** (`settings_panel.gd`): 3열 레이아웃 정리, 힌트 방식·통분 과정 보기·읽어 주기 옵션, 기본값 초기화 확장
+- **성능** (`enemy_view.gd`, `battle_backdrop.gd`, `magic_circle.gd`, `sodam.gd`, `card_view.gd`, `title.gd`): 움직임 줄이기에서 매 프레임 `queue_redraw` 중지
+- **PWA** (`tools/build_web.py`): `manifest.webmanifest`·`sw.js` 생성, 오프라인 캐시·홈 화면 설치·워커 교체 시 1회 새로고침, `GODOT_BIN`/`UVX_BIN`·`pyftsubset` 대체 지원
+- **테스트·자동화**: `tests/test_improvements.gd`(57), `tests/test_ui_regression.gd`(54), `tests/run_all.sh` 11개 스위트·`GODOT_BIN` 지원, `tools/qa_smoke.sh`, `.github/workflows/ci.yml`·`deploy.yml`
+- **문서**: `docs/teacher-guide.md`·`docs/architecture.md` 신규, `improvement-plan.md`·`improvement-roadmap.md`·`balance-sim.md`·`learning-loop-contract.md`·`PLAYTEST_RESULTS.md`·`final-evidence.md`·`README.md`·`data/updates.json` 갱신, 증거 스크린샷 `docs/screenshots/improvements/` 14장
+
+### 수정 (검증 중 발견)
+- HUD 난이도 줄 추가로 전투 기록 패널과 겹침 → 기록 패널 y=212
+- 설정 게임 안내 문구가 오른쪽 열과 겹침 → 문구 축약 / 규칙 요약 잘림 → 정보 카드 높이 확대
+- 보상 선택 시 큰 플로팅 텍스트가 카드 이름을 덮음 → 토스트만 표시
+- 세로 안내 카드가 작음 → 카드·글자 확대
+- 서비스 워커 교체 직후 첫 로드 캐시 혼합 가능성 → `controllerchange` 1회 새로고침
+
+### 검증·배포
+- `bash tests/run_all.sh` → 11개 스위트 666개 통과
+- godot-ai MCP `project_run`·`game_eval`·로그 확인, ego-browser 최종 빌드 검증(도감·난이도·힌트·손패·일시정지·소담·보상 토스트·세로 안내·오프라인 PWA)
+- 웹 빌드 `index.pck` 1.22 MB, 전체 gzip 10.18 MB(예산 이내)
+- 재배포: https://wbmaker2.github.io/fractional-spire/ (Pages `built`, `index.pck` SHA-256 = 로컬 빌드)
+- 실제 학생 3~5명 플레이테스트·실제 태블릿 터치·소리/TTS 귀 확인은 미실시
+
 ## v0.9.1 — 2026-12-17 (개선·발전 방향 문서)
 
 ### 추가

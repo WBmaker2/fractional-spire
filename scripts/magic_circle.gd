@@ -14,8 +14,18 @@ var _t: float = 0.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_process(true)
+	if has_node("/root/SettingsData") and not SettingsData.changed.is_connected(_on_settings_changed):
+		SettingsData.changed.connect(_on_settings_changed)
+
+func _on_settings_changed() -> void:
+	queue_redraw()
+
+func _is_reduced() -> bool:
+	return bool(SettingsData.reduced_motion) if has_node("/root/SettingsData") else false
 
 func _process(delta: float) -> void:
+	if _is_reduced():
+		return
 	_t += delta
 	_pulse = maxf(0.0, _pulse - delta * 2.2)
 	queue_redraw()

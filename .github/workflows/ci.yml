@@ -1,0 +1,23 @@
+name: CI — headless tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8
+        run: |
+          curl -fL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d godot
+          chmod +x godot/Godot_v4.8-stable_linux.x86_64
+          echo "GODOT_BIN=$PWD/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import project (headless)
+        run: "$GODOT_BIN" --headless --path . --import
+      - name: Run all test suites
+        run: bash tests/run_all.sh

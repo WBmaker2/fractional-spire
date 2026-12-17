@@ -18,10 +18,14 @@
     {"id": "r_five_sixths", "name": "5/6 수호진", "kind": "shield", "num": 5, "den": 6, "cost": 2, "rarity": "uncommon", "codex_id": "five_sixths", "desc": "방패 +5/6"},
     {"id": "r_five_quarters", "name": "1과 1/4 수호진", "kind": "shield", "num": 5, "den": 4, "cost": 3, "rarity": "uncommon", "codex_id": "five_quarters", "desc": "방패 +1과 1/4"},
     {"id": "r_double", "name": "통분의 지팡이", "kind": "aura", "next_shield_multiplier": 2, "cost": 1, "rarity": "uncommon", "codex_id": "double", "desc": "이번 턴 다음 수호 카드를 2회 발동"},
-    {"id": "r_triple", "name": "삼중 통분", "kind": "aura", "next_shield_multiplier": 3, "cost": 2, "rarity": "rare", "codex_id": "triple", "desc": "이번 턴 다음 수호 카드를 3회 발동"}
+    {"id": "r_triple", "name": "삼중 통분", "kind": "aura", "next_shield_multiplier": 3, "cost": 2, "rarity": "rare", "codex_id": "triple", "desc": "이번 턴 다음 수호 카드를 3회 발동"},
+    {"id": "r_eighth", "name": "8분원 수호진", "kind": "shield", "num": 1, "den": 8, "cost": 0, "rarity": "common", "codex_id": "eighth", "desc": "방패 +1/8"},
+    {"id": "r_three_eighths", "name": "3/8 수호진", "kind": "shield", "num": 3, "den": 8, "cost": 2, "rarity": "uncommon", "codex_id": "three_eighths", "desc": "방패 +3/8"},
+    {"id": "r_five_eighths", "name": "5/8 수호진", "kind": "shield", "num": 5, "den": 8, "cost": 2, "rarity": "uncommon", "codex_id": "five_eighths", "desc": "방패 +5/8"},
+    {"id": "r_twin_runes", "name": "쌍둥이 룬", "kind": "draw", "draw": 2, "cost": 1, "rarity": "uncommon", "codex_id": "twin_runes", "desc": "카드 2장을 뽑아요"}
   ],
   "starter_deck": ["s_half", "s_half", "s_half", "s_quarter", "s_quarter", "s_quarter", "s_third", "s_third", "s_sixth", "s_focus"],
-  "reward_pool": ["r_half", "r_quarter", "r_third", "r_sixth", "r_focus", "r_two_thirds", "r_three_quarters", "r_whole", "r_five_sixths", "r_five_quarters", "r_double", "r_triple"],
+  "reward_pool": ["r_half", "r_quarter", "r_third", "r_sixth", "r_focus", "r_two_thirds", "r_three_quarters", "r_whole", "r_five_sixths", "r_five_quarters", "r_double", "r_triple", "r_eighth", "r_three_eighths", "r_five_eighths", "r_twin_runes"],
   "rarity_weights": {
     "floor1": {"common": 62, "uncommon": 30, "rare": 8},
     "floor2": {"common": 45, "uncommon": 40, "rare": 15}

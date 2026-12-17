@@ -99,7 +99,20 @@ var _enemy_view: EnemyView
 var _shield_label: Label
 var _aura_label: Label
 var _feedback_label: Label
-var _hand_box: HBoxContainer
+var _mode_label: Label
+var _hand_box: Control
+var _hand_views: Array[CardView] = []
+var _hand_uids: Array[int] = []
+var _next_hand_uid: int = 1
+var _hand_animating: bool = false
+var _hand_lock_until: int = 0
+var _queued_card_index: int = -1
+var _progressive_hint_shown: bool = false
+var _phase2_seen_keys: Dictionary = {}
+var _phase2_pending_key: String = ""
+var _toast_panel: PanelContainer
+var _toast_label: Label
+var _toast_tween: Tween
 var _end_turn_btn: Button
 var _hint_btn: Button
 var _restart_btn: Button
@@ -123,6 +136,10 @@ var _pause_layer: Control
 var _pause_summary: Label
 var _pause_resume_btn: Button
 var _pause_open: bool = false
+var _pause_info_layer: Control
+var _pause_info_title: Label
+var _pause_info_text: RichTextLabel
+var _pause_info_back_btn: Button
 var _selected_index: int = 0
 var _speech_panel: PanelContainer
 var _speech_label: Label
@@ -132,6 +149,8 @@ var _banner_type_tween: Tween
 var _speech_token: int = 0
 var _banner_type_token: int = 0
 var _dialogue_resource: Resource
+var _last_speech_cue: String = ""
+var _last_speech_text: String = ""
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -166,8 +185,16 @@ func _ready() -> void:
 	Feel.wire_buttons(self)
 	if _sodam != null:
 		_sodam.set_base_state("worry" if hearts <= 1 else "think")
+		_sodam.clicked.connect(_on_sodam_clicked)
+	_speech_panel.gui_input.connect(_on_speech_gui_input)
 
 func _process(delta: float) -> void:
+	if _hand_animating and Time.get_ticks_msec() >= _hand_lock_until:
+		_hand_animating = false
+		var queued: int = _queued_card_index
+		_queued_card_index = -1
+		if queued >= 0 and outcome == "" and not _pause_open and _overlay != null and not _overlay.visible:
+			request_play_card(queued)
 	if outcome != "" or _busy or _ending_turn or _pause_open:
 		return
 	if _overlay != null and _overlay.visible:
@@ -175,6 +202,11 @@ func _process(delta: float) -> void:
 	if _settings_panel != null and _settings_panel.visible:
 		return
 	if turn_number <= 0 or hand.is_empty():
+		return
+	# 도전 모드는 자동 힌트가 없고, 힌트를 모두 쓰면 자동 힌트를 멈춘다
+	if run_mode and has_node("/root/RunState") and RunState.is_challenge():
+		return
+	if run_mode and has_node("/root/RunState") and RunState.hints_remaining == 0:
 		return
 	# 10초 idle 힌트 — 마우스 hover/이동은 이 타이머를 건드리지 않는다
 	hint_idle_timer += delta
@@ -206,7 +238,11 @@ func start_battle(p_floor: int = 1, p_hearts: int = -1, p_deck: Array = [], p_se
 	SaveGame.mark_seen_intro(str(enemy.get("id", "")))
 	balance_max = int(enemy.get("balance_max", 1))
 	balance = balance_max
-	hearts = tower_db.starting_hearts() if p_hearts < 0 else clampi(p_hearts, 1, max_hearts)
+	if run_mode and has_node("/root/RunState") and RunState.active:
+		max_hearts = maxi(tower_db.max_hearts(), RunState.max_hearts)
+	else:
+		max_hearts = tower_db.max_hearts()
+	hearts = (RunState.hearts if run_mode and has_node("/root/RunState") and RunState.active else tower_db.starting_hearts()) if p_hearts < 0 else clampi(p_hearts, 1, max_hearts)
 	energy = energy_per_turn
 	shield = Frac.zero()
 	multiplier = 1
@@ -230,11 +266,24 @@ func start_battle(p_floor: int = 1, p_hearts: int = -1, p_deck: Array = [], p_se
 	_feedback_text = ""
 	_feedback_color = COL_GOLD
 	played_plays.clear()
+	_progressive_hint_shown = false
+	_phase2_seen_keys.clear()
+	_phase2_pending_key = ""
+	_last_speech_text = ""
+	_last_speech_cue = ""
+	_hand_animating = false
+	_queued_card_index = -1
 	battle_seed = p_seed if p_seed >= 0 else tower_db.default_seed() + floor_num * 1000
 	rng.seed = battle_seed
 
 	var deck_ids: Array = p_deck.duplicate() if not p_deck.is_empty() else card_db.starter_ids()
 	hand.clear()
+	_hand_uids.clear()
+	for old_view in _hand_views:
+		if old_view != null and is_instance_valid(old_view):
+			old_view.queue_free()
+	_hand_views.clear()
+	_next_hand_uid = 1
 	var pool: Array = deck_ids.duplicate()
 	var forced: Array[String] = tower_db.first_hand(floor_num)
 	if not forced.is_empty():
@@ -242,6 +291,8 @@ func start_battle(p_floor: int = 1, p_hearts: int = -1, p_deck: Array = [], p_se
 			var pos: int = pool.find(fid)
 			if pos >= 0:
 				hand.append(fid)
+				_hand_uids.append(_next_hand_uid)
+				_next_hand_uid += 1
 				pool.remove_at(pos)
 	draw_pile.clear()
 	for cid in pool:
@@ -257,11 +308,15 @@ func start_battle(p_floor: int = 1, p_hearts: int = -1, p_deck: Array = [], p_se
 		_pause_layer.visible = false
 	if _speech_panel != null:
 		_speech_panel.visible = false
+	if _toast_panel != null:
+		_toast_panel.visible = false
 	_pause_open = false
+	if _pause_info_layer != null:
+		_pause_info_layer.visible = false
 	_selected_index = 0
 	_overlay_primary_action = Callable()
 	_start_player_turn(true)
-	_refresh_all()
+	_refresh_all(false)
 
 func _start_player_turn(is_first: bool) -> void:
 	shield = Frac.zero()
@@ -271,6 +326,7 @@ func _start_player_turn(is_first: bool) -> void:
 	hinted_cards.clear()
 	hinted_aura = -1
 	hint_idle_timer = 0.0
+	_progressive_hint_shown = false
 	_selected_index = 0
 	if not is_first:
 		_draw_cards(draw_per_turn)
@@ -280,6 +336,13 @@ func _start_player_turn(is_first: bool) -> void:
 	current_intent_base = base
 	intent_absorbed_applied = absorbed_before
 	current_intent = BattleRules.next_intent(base, absorbed_before)
+	# 보스 각성(2페) 의도가 처음 나오면 그 첫 시도 결과를 전이 지표로 기록할 준비
+	_phase2_pending_key = ""
+	if run_mode and has_node("/root/RunState") and EnemyDB.is_awakened_cycle(enemy, balance):
+		var pkey: String = Frac.key(int(base.get("num", 0)), int(base.get("den", 1)))
+		if not _phase2_seen_keys.has(pkey):
+			_phase2_seen_keys[pkey] = true
+			_phase2_pending_key = pkey
 	if _sodam != null:
 		_sodam.set_base_state("worry" if hearts <= 1 else "think")
 	emit_signal("player_turn_started", turn_number)
@@ -299,6 +362,8 @@ func _draw_cards(count: int) -> Array[String]:
 			break
 		var cid: String = draw_pile.pop_back()
 		hand.append(cid)
+		_hand_uids.append(_next_hand_uid)
+		_next_hand_uid += 1
 		drawn.append(cid)
 	return drawn
 
@@ -335,6 +400,8 @@ func request_play_card(hand_index: int) -> bool:
 	var kind: String = str(card_data.get("kind", ""))
 	var before_mult: int = multiplier
 	hand.remove_at(hand_index)
+	if hand_index >= 0 and hand_index < _hand_uids.size():
+		_hand_uids.remove_at(hand_index)
 	energy = int(res.get("energy", energy))
 	var drawn_now: Array[String] = []
 	if kind == "shield":
@@ -365,7 +432,9 @@ func request_play_card(hand_index: int) -> bool:
 		if _sodam != null:
 			_sodam.react("cast", 0.4)
 	discard_pile.append(card_id)
-	_selected_index = clampi(_selected_index, 0, maxi(0, hand.size() - 1))
+	# 카드를 낸 뒤 선택 테두리를 다음 카드로 자동 이동
+	_selected_index = clampi(hand_index, 0, maxi(0, hand.size() - 1)) if not hand.is_empty() else 0
+	_progressive_hint_shown = false
 	_fly_card_ghost(ghost_rect, card_data, kind)
 	hinted_cards.clear()
 	hinted_aura = -1
@@ -381,10 +450,10 @@ func request_play_card(hand_index: int) -> bool:
 
 ## 손패 카드의 화면 사각형 (카드 날아가는 연출용)
 func _hand_card_rect(hand_index: int) -> Rect2:
-	if _hand_box == null or hand_index < 0 or hand_index >= _hand_box.get_child_count():
+	if hand_index < 0 or hand_index >= _hand_views.size():
 		return Rect2()
-	var view: Control = _hand_box.get_child(hand_index) as Control
-	if view == null:
+	var view: Control = _hand_views[hand_index]
+	if view == null or not is_instance_valid(view):
 		return Rect2()
 	return Rect2(view.global_position - global_position, view.size)
 
@@ -442,8 +511,11 @@ func request_end_turn() -> bool:
 			balance = maxi(0, balance - 1)
 			absorbed = Frac.zero()
 			text = "완벽 방어! %s" % formula
-			_set_feedback(text, COL_GOLD)
+			var perfect_step: String = BattleRules.conversion_line(played_plays) if SettingsData.show_steps else ""
+			var perfect_feedback: String = text if perfect_step.is_empty() else "%s\n%s" % [text, perfect_step]
+			_set_feedback(perfect_feedback, COL_GOLD)
 			_log(text)
+			Feel.speak(perfect_feedback)
 			var sum_key: String = BattleRules.build_sum_key(played_plays)
 			if not sum_key.is_empty():
 				if not sum_keys_battle.has(sum_key):
@@ -461,8 +533,11 @@ func request_end_turn() -> bool:
 			var absorb_frac: Dictionary = defense.get("absorb", Frac.zero())
 			absorbed = absorb_frac.duplicate()
 			text = "%s 초과 → 다음 공격에 흡수" % Frac.text_f(diff)
-			_set_feedback(text, COL_ROSE)
+			var over_gap: String = BattleRules.explain_gap(shield, current_intent, SettingsData.show_steps)
+			var over_feedback: String = text if over_gap.is_empty() else "%s\n%s" % [text, over_gap]
+			_set_feedback(over_feedback, COL_ROSE)
 			_log(text)
+			Feel.speak(over_feedback)
 			miss_log.append({"result": "over", "intent": current_intent.duplicate(), "shield": shield.duplicate(), "diff": diff.duplicate()})
 			if run_mode and not RunState.first_over_seen:
 				RunState.first_over_seen = true
@@ -478,8 +553,11 @@ func request_end_turn() -> bool:
 			hearts = maxi(0, hearts - 1)
 			absorbed = Frac.zero()
 			text = "%s 부족! (공격 %s vs 방패 %s)" % [Frac.text_f(diff), Frac.text_f(current_intent), Frac.text_f(shield)]
-			_set_feedback(text, COL_DANGER)
+			var under_gap: String = BattleRules.explain_gap(shield, current_intent, SettingsData.show_steps)
+			var under_feedback: String = text if under_gap.is_empty() else "%s\n%s" % [text, under_gap]
+			_set_feedback(under_feedback, COL_DANGER)
 			_log(text)
+			Feel.speak(under_feedback)
 			miss_log.append({"result": "under", "intent": current_intent.duplicate(), "shield": shield.duplicate(), "diff": diff.duplicate()})
 			if consecutive_fails >= 2 and consecutive_fails % 2 == 0:
 				_pending_fail_hint = true
@@ -494,6 +572,12 @@ func request_end_turn() -> bool:
 	last_judgment = judgment.duplicate(true)
 	_clear_hint_marks()
 	hint_idle_timer = 0.0
+	_progressive_hint_shown = false
+	# 보스 2페 의도 첫 등장 시 첫 시도 결과 기록
+	if not _phase2_pending_key.is_empty():
+		if run_mode and has_node("/root/RunState"):
+			RunState.record_phase2_attempt(result == "perfect")
+		_phase2_pending_key = ""
 
 	if balance <= 0:
 		outcome = "victory"
@@ -522,6 +606,7 @@ func request_end_turn() -> bool:
 	for cid in hand:
 		discard_pile.append(String(cid))
 	hand.clear()
+	_hand_uids.clear()
 	var new_phase: int = EnemyDB.cycle_index_for_balance(enemy, balance)
 	if new_phase != phase_index and new_phase >= 0:
 		phase_index = new_phase
@@ -548,6 +633,7 @@ func request_end_turn() -> bool:
 # ============================================================================
 
 ## 힌트 표시. explain=true면 연속 실패 뒤 소담 설명 톤, auto=true면 10초 idle 자동 힌트.
+## 설정 hint_progressive면 같은 턴 첫 힌트는 1단계 넛지(카드 1장), 두 번째 힌트는 전체 조합을 보여 준다.
 func request_hint(explain: bool = false, auto: bool = false) -> bool:
 	if outcome != "" or _busy or _ending_turn or _overlay.visible or _pause_open:
 		return false
@@ -556,16 +642,62 @@ func request_hint(explain: bool = false, auto: bool = false) -> bool:
 	if int(need.get("num", 0)) <= 0:
 		_set_feedback("이미 방어 준비가 끝났어요! 턴을 종료하세요.", COL_MINT)
 		return false
+	if run_mode and has_node("/root/RunState") and RunState.hint_limit() >= 0 and int(RunState.hints_remaining) <= 0:
+		_set_feedback("힌트를 모두 썼어요 (도전 모드 2회). 이제 직접 조합해 봐!", COL_DANGER)
+		return false
 	var hand_cards: Array = []
 	for cid in hand:
 		hand_cards.append(card_db.get_card(String(cid)))
 	var res: Dictionary = BattleRules.find_exact_subsets(hand_cards, energy, need)
+	if run_mode and has_node("/root/RunState"):
+		if not RunState.use_hint():
+			_set_feedback("힌트를 모두 썼어요 (도전 모드 2회). 이제 직접 조합해 봐!", COL_DANGER)
+			return false
 	hints_used_battle += 1
+	var status: String = str(res.get("status", "none"))
+	var progressive_first: bool = SettingsData.hint_progressive and not explain and not _progressive_hint_shown and status != "none"
+	if progressive_first:
+		_progressive_hint_shown = true
+		_show_progressive_nudge(res, hand_cards)
+		_refresh_buttons()
+		var nudge_event: Dictionary = res.duplicate(true)
+		nudge_event["stage"] = 1
+		emit_signal("hint_shown", nudge_event)
+		return true
+	_progressive_hint_shown = true
 	_show_hint_result(res, need, explain, hand_cards)
+	_refresh_buttons()
 	if auto:
 		pass
 	emit_signal("hint_shown", res)
 	return true
+
+func _show_progressive_nudge(res: Dictionary, hand_cards: Array) -> void:
+	_clear_hint_marks()
+	var cards_idx: Array = res.get("cards", [])
+	if cards_idx.is_empty():
+		return
+	var best_idx: int = int(cards_idx[0])
+	var best_val := Frac.zero()
+	for raw_idx in cards_idx:
+		var idx: int = int(raw_idx)
+		if idx < 0 or idx >= hand_cards.size():
+			continue
+		var c: Dictionary = hand_cards[idx]
+		var v := Frac.simplify(int(c.get("num", 0)), int(c.get("den", 1)))
+		if Frac.cmp_f(v, best_val) > 0:
+			best_val = v
+			best_idx = idx
+	hinted_cards.append(best_idx)
+	hinted_aura = -1
+	var base := Frac.simplify(int((hand_cards[best_idx] as Dictionary).get("num", 0)), int((hand_cards[best_idx] as Dictionary).get("den", 1)))
+	var text: String = "1단계 힌트: %s 카드부터 살펴봐. 분모를 같게 맞출 수 있을까?\n한 번 더 누르면 전체 조합을 보여 줄게." % Frac.text_f(base)
+	_set_feedback(text, COL_GOLD)
+	Feel.hint_ping(Vector2(640, 336))
+	Feel.speak(text)
+	if _sodam != null:
+		_sodam.react("think", 0.8)
+	_refresh_hand(false)
 
 func _show_hint_result(res: Dictionary, need: Dictionary, explain: bool = false, hand_cards: Array = []) -> void:
 	_clear_hint_marks()
@@ -577,8 +709,13 @@ func _show_hint_result(res: Dictionary, need: Dictionary, explain: bool = false,
 		hinted_aura = int(res.get("aura", -1))
 		var text: String = _formula_from_result(hand_cards, res)
 		if not Frac.eq_f(need, current_intent):
-			text += "  (남은 필요량: %s)" % Frac.text_f(need)
+			text += " (남은 필요량: %s)" % Frac.text_f(need)
+		if SettingsData.show_steps:
+			var step: String = BattleRules.conversion_line(_plays_from_result(hand_cards, res))
+			if not step.is_empty():
+				text += "\n" + step
 		_set_feedback(prefix + text, COL_GOLD)
+		Feel.speak(prefix + text)
 		Feel.hint_ping(Vector2(640, 336))
 		if _sodam != null:
 			_sodam.react("think", 0.8)
@@ -588,16 +725,67 @@ func _show_hint_result(res: Dictionary, need: Dictionary, explain: bool = false,
 		hinted_aura = int(res.get("aura", -1))
 		var total: Dictionary = res.get("total", Frac.zero())
 		var excess: Dictionary = res.get("excess", Frac.zero())
-		_set_feedback(prefix + "정확히 막을 수 없어요 — 최소 초과: %s (%s)" % [Frac.text_f(excess), Frac.text_f(total)], COL_ROSE)
+		var full: String = prefix + "정확히 막을 수 없어요 — 최소 초과: %s (%s)" % [Frac.text_f(excess), Frac.text_f(total)]
+		full += "\n지금 내면 다음 공격에 %s가 더해져요." % Frac.text_f(excess)
+		if SettingsData.show_steps:
+			var step2: String = BattleRules.conversion_line(_plays_from_result(hand_cards, res))
+			if not step2.is_empty():
+				full += "\n" + step2
+		_set_feedback(full, COL_ROSE)
+		Feel.speak(full)
 		Feel.hint_ping(Vector2(640, 336))
 		if _sodam != null:
 			_sodam.react("worry", 0.85)
 	else:
-		_set_feedback(prefix + "이번 손패로는 막을 수 없어요. 하트를 지키는 선택을 해요", COL_DANGER)
+		var max_res: Dictionary = BattleRules.max_shield(hand_cards, energy)
+		var max_total: Dictionary = max_res.get("total", Frac.zero())
+		var short: Dictionary = BattleRules.shortfall(max_total, need)
+		var max_text: String = Frac.text_f(max_total) if int(max_total.get("num", 0)) > 0 else "0"
+		var full_none: String = prefix + "이번 손패로는 막을 수 없어요 (최대 %s, %s 부족)." % [max_text, Frac.text_f(short)]
+		full_none += "\n이번 턴은 하트 1개를 잃게 되니 턴을 넘겨도 괜찮아요."
+		_set_feedback(full_none, COL_DANGER)
+		Feel.speak(full_none)
 		Feel.sfx(&"notification", -8.0)
 		if _sodam != null:
 			_sodam.react("worry", 1.0)
-	_refresh_hand()
+	_refresh_hand(false)
+
+## 힌트 결과의 카드·오라로 실제 더한 값 목록(plays)을 만든다 (통분 과정 줄용).
+func _plays_from_result(hand_cards: Array, res: Dictionary) -> Array:
+	var out: Array = []
+	var cards_idx: Array = (res.get("cards", []) as Array).duplicate()
+	var aura: int = int(res.get("aura", -1))
+	if cards_idx.is_empty():
+		return out
+	var max_idx: int = -1
+	var max_val := Frac.zero()
+	for raw_idx in cards_idx:
+		var idx: int = int(raw_idx)
+		if idx < 0 or idx >= hand_cards.size():
+			continue
+		var c: Dictionary = hand_cards[idx]
+		var v := Frac.simplify(int(c.get("num", 0)), int(c.get("den", 1)))
+		if max_idx < 0 or Frac.cmp_f(v, max_val) > 0:
+			max_val = v
+			max_idx = idx
+	cards_idx.sort_custom(func(a: Variant, b: Variant) -> bool:
+		var ca: Dictionary = hand_cards[int(a)]
+		var cb: Dictionary = hand_cards[int(b)]
+		var va := Frac.simplify(int(ca.get("num", 0)), int(ca.get("den", 1)))
+		var vb := Frac.simplify(int(cb.get("num", 0)), int(cb.get("den", 1)))
+		return Frac.cmp_f(va, vb) > 0)
+	for raw_idx in cards_idx:
+		var idx: int = int(raw_idx)
+		if idx < 0 or idx >= hand_cards.size():
+			continue
+		var c: Dictionary = hand_cards[idx]
+		var base := Frac.simplify(int(c.get("num", 0)), int(c.get("den", 1)))
+		var mult: int = 1
+		if aura >= 0 and aura < hand_cards.size() and idx == max_idx:
+			var ac: Dictionary = hand_cards[aura]
+			mult = maxi(2, int(ac.get("next_shield_multiplier", 2)))
+		out.append({"base": base, "multiplier": mult, "value": Frac.mul_f(base, mult)})
+	return out
 
 ## 조합 결과를 "1/2 × 2 + 1/4 = 1과 1/4" 형태 문자열로 (오라는 가장 큰 수호 카드에 적용)
 func _formula_from_result(hand_cards: Array, res: Dictionary) -> String:
@@ -690,6 +878,7 @@ func _build_defeat_summary() -> Dictionary:
 		"hints_used": hints_used_battle,
 		"turns": turn_number,
 		"most_missed": "",
+		"most_missed_gap": "",
 		"hint_example": "",
 		"miss_type": "",
 	}
@@ -723,6 +912,7 @@ func _build_defeat_summary() -> Dictionary:
 		else:
 			summary["most_missed"] = "공격 %s vs 방패 %s — %s 초과·흡수 (%d회)" % [intent_text, shield_text, diff_text, best_count]
 			summary["miss_type"] = "over"
+		summary["most_missed_gap"] = BattleRules.explain_gap(sh2, it2, SettingsData.show_steps)
 		summary["hint_example"] = _hint_example_for(it2)
 	return summary
 
@@ -749,12 +939,18 @@ func _on_retry_floor() -> void:
 
 func _on_restart_from_begin() -> void:
 	if has_node("/root/RunState"):
-		RunState.start_new_run()
+		if RunState.daily_mode and not RunState.daily_key.is_empty():
+			RunState.start_new_run(-1, "", true, RunState.daily_key)
+		else:
+			RunState.start_new_run(-1, RunState.difficulty)
 	_change_scene(SCENE_BATTLE)
 
 func _on_play_again() -> void:
 	if has_node("/root/RunState"):
-		RunState.start_new_run()
+		if RunState.daily_mode and not RunState.daily_key.is_empty():
+			RunState.start_new_run(-1, "", true, RunState.daily_key)
+		else:
+			RunState.start_new_run(-1, RunState.difficulty)
 	_change_scene(SCENE_BATTLE)
 
 func _on_go_title() -> void:
@@ -822,12 +1018,45 @@ func _on_reward_card_pressed(view: CardView) -> void:
 	if not RunState.choose_reward(card_id):
 		return
 	_reward_choice_pending = true
-	Feel.reward_pick(view.global_position + view.size * 0.5, "+" + str(view.card.get("name", "카드")))
+	var picked_name: String = str(view.card.get("name", "카드"))
+	Feel.reward_pick(view.global_position + view.size * 0.5, "+" + picked_name, false)
+	_show_toast("덱에 추가! — %s" % picked_name)
 	RunState.advance_to_next_floor()
-	# 선택한 카드를 잠깐 보여 주고 다음 층 전투로
-	await get_tree().create_timer(0.34).timeout
+	# 선택한 카드와 토스트를 또렷하게 보여 주고 다음 층 전투로
+	await get_tree().create_timer(0.85).timeout
 	if is_inside_tree():
 		_change_scene(SCENE_BATTLE)
+
+func _show_toast(text: String, duration: float = 0.85) -> void:
+	if _toast_panel == null:
+		_toast_panel = PanelContainer.new()
+		_toast_panel.name = "RewardToast"
+		_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_toast_panel.anchor_left = 0.5
+		_toast_panel.anchor_right = 0.5
+		_toast_panel.anchor_top = 1.0
+		_toast_panel.anchor_bottom = 1.0
+		_toast_panel.offset_left = -330.0
+		_toast_panel.offset_right = 330.0
+		_toast_panel.offset_top = -92.0
+		_toast_panel.offset_bottom = -34.0
+		_toast_panel.add_theme_stylebox_override("panel", _panel_style(Color("173a3a"), COL_MINT, 3, 18, 10))
+		add_child(_toast_panel)
+		_toast_label = _make_label(text, 24, COL_CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+		_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_toast_panel.add_child(_toast_label)
+	else:
+		_toast_label.text = text
+	_toast_panel.visible = true
+	_toast_panel.modulate = Color(1, 1, 1, 1)
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	if SettingsData.reduced_motion:
+		return
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(duration - 0.16)
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.16)
 
 func _show_final_result_overlay(fin: Dictionary) -> void:
 	Feel.clear_pops()
@@ -853,8 +1082,15 @@ func _show_final_result_overlay(fin: Dictionary) -> void:
 		star_tween.tween_interval(0.12)
 		star_tween.tween_property(star_label, "scale", Vector2(1.22, 1.22), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		star_tween.tween_property(star_label, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var detail: String = "남은 수정 심장 %d / %d\n완벽 방어 %d회 · 과잉 방어 %d회 · 방어 실패 %d회\n클리어 턴 %d · 힌트 %d회" % [int(fin.get("hearts", 0)), max_hearts, int(fin.get("perfect", 0)), int(fin.get("over", 0)), int(fin.get("under", 0)), int(fin.get("turns", 0)), int(fin.get("hints_used", 0))]
-	_overlay_detail = _overlay_make_label(detail, 21, COL_CREAM)
+	var detail: String = "남은 수정 심장 %d / %d\n완벽 방어 %d회 · 과잉 방어 %d회 · 방어 실패 %d회\n클리어 턴 %d · 힌트 %d회" % [int(fin.get("hearts", 0)), maxi(int(fin.get("max_hearts", max_hearts)), max_hearts), int(fin.get("perfect", 0)), int(fin.get("over", 0)), int(fin.get("under", 0)), int(fin.get("turns", 0)), int(fin.get("hints_used", 0))]
+	var mode_text: String = "난이도: %s" % str(fin.get("difficulty_label", "표준"))
+	if bool(fin.get("daily_mode", false)):
+		mode_text = "오늘의 탑 (%s) · 표준" % str(fin.get("daily_key", ""))
+	var p2_total: int = int(fin.get("phase2_first_try_total", 0))
+	if p2_total > 0:
+		mode_text += " · 2페 첫 시도 정확 방어 %d/%d" % [int(fin.get("phase2_first_try_success", 0)), p2_total]
+	detail += "\n" + mode_text
+	_overlay_detail = _overlay_make_label(detail, 20, COL_CREAM)
 	if not victory_text.is_empty():
 		_overlay_make_label("소담: " + victory_text, 18, COL_MINT)
 	var best_label: Label
@@ -901,6 +1137,9 @@ func _show_defeat_overlay(summary: Dictionary) -> void:
 	var missed: String = str(summary.get("most_missed", ""))
 	if not missed.is_empty():
 		var _miss_label := _overlay_make_label("가장 많이 어긋난 계산: " + missed, 19, COL_GOLD)
+	var missed_gap: String = str(summary.get("most_missed_gap", ""))
+	if not missed_gap.is_empty():
+		var _gap_label := _overlay_make_label(missed_gap, 17, COL_CREAM)
 	var example: String = str(summary.get("hint_example", ""))
 	if not example.is_empty():
 		var _ex_label := _overlay_make_label("힌트: %s" % example, 19, COL_MINT)
@@ -962,49 +1201,174 @@ func _build_pause_layer() -> void:
 	card.anchor_bottom = 0.5
 	card.offset_left = -280.0
 	card.offset_right = 280.0
-	card.offset_top = -236.0
-	card.offset_bottom = 236.0
+	card.offset_top = -250.0
+	card.offset_bottom = 250.0
 	card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_GOLD, 3, 24, 26))
 	_pause_layer.add_child(card)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 10)
 	card.add_child(box)
-	box.add_child(_make_label("일시정지", 36, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-	_pause_summary = _make_label("", 20, COL_CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	box.add_child(_make_label("일시정지", 34, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	_pause_summary = _make_label("", 19, COL_CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(_pause_summary)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
+	gap.custom_minimum_size = Vector2(0, 4)
 	box.add_child(gap)
-	_pause_resume_btn = UiKit.make_button("계속하기 (Esc)", true, 22, Vector2(320, 56))
+	_pause_resume_btn = UiKit.make_button("계속하기 (Esc)", true, 21, Vector2(320, 52))
 	_pause_resume_btn.name = "PauseResume"
 	_pause_resume_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_pause_resume_btn.pressed.connect(_close_pause)
 	box.add_child(_pause_resume_btn)
 	UiKit.add_pulse(_pause_resume_btn)
-	var retry_btn := UiKit.make_button("이 층 다시 도전", false, 19, Vector2(320, 48))
+	var info_row := HBoxContainer.new()
+	info_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	info_row.add_theme_constant_override("separation", 12)
+	box.add_child(info_row)
+	var rules_btn := UiKit.make_button("규칙 요약", false, 18, Vector2(154, 44))
+	rules_btn.name = "PauseRulesButton"
+	rules_btn.pressed.connect(_on_pause_rules_pressed)
+	info_row.add_child(rules_btn)
+	var deck_btn := UiKit.make_button("현재 덱 보기", false, 18, Vector2(154, 44))
+	deck_btn.name = "PauseDeckButton"
+	deck_btn.pressed.connect(_on_pause_deck_pressed)
+	info_row.add_child(deck_btn)
+	var retry_btn := UiKit.make_button("이 층 다시 도전", false, 18, Vector2(320, 44))
 	retry_btn.name = "PauseRetry"
 	retry_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	retry_btn.pressed.connect(_on_pause_retry)
 	box.add_child(retry_btn)
-	var settings_btn := UiKit.make_button("설정", false, 19, Vector2(320, 48))
+	var settings_btn := UiKit.make_button("설정", false, 18, Vector2(320, 44))
 	settings_btn.name = "PauseSettings"
 	settings_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	settings_btn.pressed.connect(_on_pause_settings)
 	box.add_child(settings_btn)
-	var title_btn := UiKit.make_button("타이틀로", false, 19, Vector2(320, 48))
+	var title_btn := UiKit.make_button("타이틀로", false, 18, Vector2(320, 44))
 	title_btn.name = "PauseTitle"
 	title_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title_btn.pressed.connect(_on_pause_title)
 	box.add_child(title_btn)
 	Feel.wire_buttons(box)
 
+	# 규칙 요약·현재 덱 보기 정보 패널 (일시정지 위에 겹쳐 열림)
+	_pause_info_layer = Control.new()
+	_pause_info_layer.name = "PauseInfoLayer"
+	_pause_info_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_info_layer.visible = false
+	_pause_info_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_layer.add_child(_pause_info_layer)
+	var dim2 := ColorRect.new()
+	dim2.color = Color(0.03, 0.04, 0.10, 0.74)
+	dim2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim2.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_info_layer.add_child(dim2)
+	var info_card := PanelContainer.new()
+	info_card.name = "PauseInfoCard"
+	info_card.anchor_left = 0.5
+	info_card.anchor_right = 0.5
+	info_card.anchor_top = 0.5
+	info_card.anchor_bottom = 0.5
+	info_card.offset_left = -350.0
+	info_card.offset_right = 350.0
+	info_card.offset_top = -290.0
+	info_card.offset_bottom = 290.0
+	info_card.add_theme_stylebox_override("panel", _panel_style(Color("20264a"), COL_GOLD, 3, 22, 22))
+	_pause_info_layer.add_child(info_card)
+	var info_box := VBoxContainer.new()
+	info_box.add_theme_constant_override("separation", 8)
+	info_card.add_child(info_box)
+	var info_header := HBoxContainer.new()
+	info_box.add_child(info_header)
+	_pause_info_title = _make_label("", 28, COL_GOLD)
+	_pause_info_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_header.add_child(_pause_info_title)
+	_pause_info_back_btn = UiKit.make_button("← 일시정지로", false, 17, Vector2(150, 40))
+	_pause_info_back_btn.name = "PauseInfoBack"
+	_pause_info_back_btn.pressed.connect(_hide_pause_info)
+	info_header.add_child(_pause_info_back_btn)
+	info_box.add_child(HSeparator.new())
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	info_box.add_child(scroll)
+	_pause_info_text = RichTextLabel.new()
+	_pause_info_text.name = "PauseInfoText"
+	_pause_info_text.bbcode_enabled = true
+	_pause_info_text.fit_content = true
+	_pause_info_text.custom_minimum_size = Vector2(640, 400)
+	_pause_info_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_info_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pause_info_text.add_theme_font_size_override("normal_font_size", 19)
+	_pause_info_text.add_theme_font_size_override("bold_font_size", 20)
+	_pause_info_text.add_theme_color_override("default_color", COL_CREAM)
+	scroll.add_child(_pause_info_text)
+	Feel.wire_buttons(info_box)
+
+func _rules_bbcode() -> String:
+	return "[color=#ffcf5c][b]① 완벽 방어[/b][/color]\n방패 합이 적의 공격과 정확히 같으면 균형이 1 줄어요.\n\n[color=#ffcf5c][b]② 과잉 방어 = 흡수[/b][/color]\n방패가 넘치면 초과분이 적에게 흡수되어 [b]다음 공격에 더해져요.[/b]\n\n[color=#ffcf5c][b]③ 방어 실패[/b][/color]\n방패가 모자라면 수정 심장이 1 줄고, 0이 되면 패배해요.\n\n[color=#ffcf5c][b]④ 통분의 지팡이(오라)[/b][/color]\n이번 턴 [b]다음 수호 카드 1장에만[/b] 배수가 적용돼요.\n\n[color=#ffcf5c][b]⑤ 힌트 (H)[/b][/color]\n지금 손패와 마력으로 만들 수 있는 조합을 알려 줘요. 이미 방어가 끝났으면 턴을 종료하세요."
+
+func _deck_bbcode() -> String:
+	if not (run_mode and has_node("/root/RunState")):
+		return "현재 덱 정보를 불러올 수 없어요."
+	var deck_ids: Array = RunState.deck
+	if deck_ids.is_empty():
+		return "덱이 비어 있어요."
+	var order: Array[String] = []
+	var counts: Dictionary = {}
+	var total_cost := 0
+	for raw in deck_ids:
+		var cid: String = str(raw)
+		if not counts.has(cid):
+			order.append(cid)
+			counts[cid] = 0
+		counts[cid] = int(counts[cid]) + 1
+		total_cost += int(card_db.get_card(cid).get("cost", 0))
+	var out: String = "[color=#ffcf5c][b]현재 덱 %d장[/b][/color] · 평균 비용 %.1f마력\n\n" % [deck_ids.size(), float(total_cost) / float(deck_ids.size())]
+	for cid2 in order:
+		var card: Dictionary = card_db.get_card(cid2)
+		var cname: String = str(card.get("name", cid2))
+		out += "· [b]%s[/b] ×%d — %s (%d마력)\n" % [cname, int(counts[cid2]), str(card.get("desc", "")), int(card.get("cost", 0))]
+	if run_mode:
+		var lim: int = RunState.hint_limit()
+		if lim >= 0:
+			out += "\n[color=#9aa0c0]도전 모드 힌트 남은 횟수: %d / %d[/color]" % [maxi(0, int(RunState.hints_remaining)), lim]
+	return out
+
+func _on_pause_rules_pressed() -> void:
+	_show_pause_info("rules")
+
+func _on_pause_deck_pressed() -> void:
+	_show_pause_info("deck")
+
+func _show_pause_info(kind: String) -> void:
+	if _pause_info_layer == null:
+		return
+	_pause_info_title.text = "규칙 요약" if kind == "rules" else "현재 덱 보기"
+	_pause_info_text.text = _rules_bbcode() if kind == "rules" else _deck_bbcode()
+	_pause_info_text.scroll_to_line(0)
+	_pause_info_layer.visible = true
+	Feel.sfx(&"panel_open", -8.0)
+	if _pause_info_back_btn != null:
+		_pause_info_back_btn.grab_focus.call_deferred()
+
+func _hide_pause_info() -> void:
+	if _pause_info_layer != null:
+		_pause_info_layer.visible = false
+	if _pause_info_back_btn != null and _pause_open:
+		_pause_resume_btn.grab_focus.call_deferred()
+
 func _open_pause() -> void:
 	if _pause_open or outcome != "" or _overlay.visible:
 		return
 	_pause_open = true
+	if _pause_info_layer != null:
+		_pause_info_layer.visible = false
 	if _pause_summary != null:
+		var tag: String = "오늘의 탑" if (run_mode and has_node("/root/RunState") and RunState.daily_mode) else ("난이도 " + RunState.difficulty_label() if run_mode and has_node("/root/RunState") else "")
 		_pause_summary.text = "%s · 수정 심장 %d · 균형 %d · %d턴" % [str(floor_def.get("name", "%d층" % floor_num)), hearts, balance, turn_number]
+		if not tag.is_empty():
+			_pause_summary.text += "\n" + tag
 	_pause_layer.visible = true
 	Feel.sfx(&"panel_open", -6.0)
 	if _pause_resume_btn != null:
@@ -1014,10 +1378,12 @@ func _close_pause() -> void:
 	if not _pause_open:
 		return
 	_pause_open = false
+	if _pause_info_layer != null:
+		_pause_info_layer.visible = false
 	if _pause_layer != null:
 		_pause_layer.visible = false
 	Feel.sfx(&"panel_close", -6.0)
-	_refresh_hand()
+	_refresh_hand(false)
 
 func _on_pause_retry() -> void:
 	_on_retry_floor()
@@ -1096,10 +1462,17 @@ func _play_blips(text: String, total: float, token: int, is_banner: bool) -> voi
 		Feel.blip(1.12, 0.36)
 
 func _show_speech(cue: String, hold: float = 3.4) -> void:
+	_last_speech_cue = cue
 	var line: Dictionary = await _get_dialogue(cue)
 	if not is_inside_tree():
 		return
 	var text: String = str(line.get("text", ""))
+	if text.is_empty() or _speech_panel == null:
+		return
+	_last_speech_text = text
+	_display_speech(text, hold)
+
+func _display_speech(text: String, hold: float = 3.4) -> void:
 	if text.is_empty() or _speech_panel == null:
 		return
 	if _speech_tween != null and _speech_tween.is_valid():
@@ -1111,6 +1484,35 @@ func _show_speech(cue: String, hold: float = 3.4) -> void:
 	_speech_tween.tween_interval(hold)
 	_speech_tween.tween_property(_speech_panel, "modulate:a", 0.0, 0.4)
 	_speech_tween.tween_callback(func() -> void: _speech_panel.visible = false)
+
+func _on_sodam_clicked() -> void:
+	if outcome != "" or _pause_open or _overlay.visible:
+		return
+	if _last_speech_text.is_empty():
+		# 아직 소담 설명을 본 적이 없으면 힌트 사용법을 알려 준다
+		_display_speech("궁금하면 힌트(H)를 눌러 봐! 지금 손패로 만들 수 있는 조합을 알려 줄게. 나를 누르면 방금 한 설명을 다시 보여 줄게.", 4.2)
+	else:
+		_display_speech(_last_speech_text, 4.6)
+	Feel.sfx(&"button_hover", -10.0)
+	if _sodam != null:
+		_sodam.react("think", 0.8)
+
+func _on_speech_gui_input(event: InputEvent) -> void:
+	var dismiss: bool = false
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		dismiss = mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed
+	elif event is InputEventScreenTouch:
+		dismiss = (event as InputEventScreenTouch).pressed
+	if not dismiss:
+		return
+	if _speech_tween != null and _speech_tween.is_valid():
+		_speech_tween.kill()
+	_speech_token += 1
+	if _speech_panel != null:
+		_speech_panel.visible = false
+	if _speech_panel != null:
+		_speech_panel.accept_event()
 
 # ============================================================================
 # 입력
@@ -1137,7 +1539,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		get_viewport().set_input_as_handled()
 		if _pause_open:
-			_close_pause()
+			if _pause_info_layer != null and _pause_info_layer.visible:
+				_hide_pause_info()
+			else:
+				_close_pause()
 		else:
 			_open_pause()
 		return
@@ -1252,10 +1657,11 @@ func _build_ui() -> void:
 	hud_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(hud_box)
 	_floor_label = _make_label("1층", 20, COL_GOLD)
+	_mode_label = _make_label("난이도: 표준", 14, COL_MINT)
 	_hearts_label = _make_label("수정 심장 ♥♥♥♥♥", 19, COL_ROSE)
 	_energy_label = _make_label("마력 3 / 3", 22, COL_CREAM)
 	_piles_label = _make_label("뽑을 카드 0 · 버린 카드 0", 14, COL_MUTED)
-	for l in [_floor_label, _hearts_label, _energy_label, _piles_label]:
+	for l in [_floor_label, _mode_label, _hearts_label, _energy_label, _piles_label]:
 		hud_box.add_child(l)
 	var controls_label := _make_label("←→+Enter 카드 · E 종료 · H 힌트 · Esc 일시정지", 12, Color("7f86aa"))
 	controls_label.name = "ControlsHint"
@@ -1305,16 +1711,17 @@ func _build_ui() -> void:
 	_feedback_label.anchor_right = 1.0
 	_feedback_label.offset_left = 268.0
 	_feedback_label.offset_right = -268.0
-	_feedback_label.offset_top = 364.0
-	_feedback_label.offset_bottom = 406.0
+	_feedback_label.offset_top = 358.0
+	_feedback_label.offset_bottom = 474.0
 	_feedback_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_feedback_label)
 
 	# 전투 기록 (왼쪽)
 	var log_panel := PanelContainer.new()
 	log_panel.name = "LogPanel"
-	log_panel.position = Vector2(16, 176)
+	log_panel.position = Vector2(16, 212)
 	log_panel.custom_minimum_size = Vector2(244, 0)
 	log_panel.add_theme_stylebox_override("panel", _panel_style(Color("151936"), Color("2c345e"), 2, 14, 10))
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1331,8 +1738,8 @@ func _build_ui() -> void:
 		log_box.add_child(line)
 		_log_labels.append(line)
 
-	# 손패 (아래 가운데)
-	_hand_box = HBoxContainer.new()
+	# 손패 (아래 가운데) — 카드 슬라이드 재정렬을 위해 수동 배치 Control
+	_hand_box = Control.new()
 	_hand_box.name = "Hand"
 	_hand_box.anchor_left = 0.0
 	_hand_box.anchor_right = 1.0
@@ -1342,8 +1749,7 @@ func _build_ui() -> void:
 	_hand_box.offset_right = -168.0
 	_hand_box.offset_top = -230.0
 	_hand_box.offset_bottom = -12.0
-	_hand_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_hand_box.add_theme_constant_override("separation", 6)
+	_hand_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hand_box)
 
 	# 오른쪽 아래 버튼
@@ -1393,13 +1799,16 @@ func _build_ui() -> void:
 	_speech_panel.offset_bottom = 142.0
 	_speech_panel.add_theme_stylebox_override("panel", _panel_style(Color("fff4d6"), COL_GOLD, 3, 18, 12))
 	_speech_panel.visible = false
-	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speech_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_speech_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	add_child(_speech_panel)
 	var speech_box := VBoxContainer.new()
 	speech_box.add_theme_constant_override("separation", 2)
 	speech_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speech_panel.add_child(speech_box)
-	speech_box.add_child(_make_label("소담", 14, Color("8a6a1f")))
+	var speech_title := _make_label("소담 · 누르면 닫기", 14, Color("8a6a1f"))
+	speech_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speech_box.add_child(speech_title)
 	_speech_label = _make_label("", 16, COL_INK)
 	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_speech_label.custom_minimum_size = Vector2(258, 0)
@@ -1501,6 +1910,10 @@ func _on_restart_pressed() -> void:
 	request_restart()
 
 func _on_card_pressed(view: CardView) -> void:
+	if _hand_animating:
+		# 손패가 슬라이드로 재정렬되는 동안 누른 카드는 이동이 끝난 뒤 그 인덱스로 처리한다
+		_queued_card_index = view.hand_index
+		return
 	request_play_card(view.hand_index)
 
 func _on_enemy_awakened(cycle: Dictionary) -> void:
@@ -1564,6 +1977,20 @@ func _set_feedback(text: String, color: Color) -> void:
 	if _feedback_label != null:
 		_feedback_label.text = text
 		_feedback_label.add_theme_color_override("font_color", color)
+		_apply_feedback_font(text)
+
+func _apply_feedback_font(text: String) -> void:
+	if _feedback_label == null:
+		return
+	var font_size: int = 25
+	if text.contains("\n") or text.length() > 46:
+		font_size = 22
+	if text.length() > 96:
+		font_size = 20
+	var scale: float = 1.0
+	if has_node("/root/SettingsData"):
+		scale = float(SettingsData.get_text_scale())
+	_feedback_label.add_theme_font_size_override("font_size", maxi(16, int(round(float(font_size) * scale))))
 
 func _clear_feedback_if_error() -> void:
 	if _feedback_color == COL_DANGER:
@@ -1572,6 +1999,7 @@ func _clear_feedback_if_error() -> void:
 		if _feedback_label != null:
 			_feedback_label.text = ""
 			_feedback_label.add_theme_color_override("font_color", COL_GOLD)
+			_apply_feedback_font("")
 
 func _log(text: String) -> void:
 	if text.is_empty():
@@ -1586,10 +2014,10 @@ func _hearts_text() -> String:
 		s += "♥ " if i < hearts else "♡ "
 	return "수정 심장 " + s.strip_edges()
 
-func _refresh_all() -> void:
+func _refresh_all(animate_hand: bool = true) -> void:
 	_refresh_hud()
 	_refresh_enemy()
-	_refresh_hand()
+	_refresh_hand(animate_hand)
 	_refresh_log()
 	_refresh_buttons()
 
@@ -1597,6 +2025,14 @@ func _refresh_hud() -> void:
 	if _floor_label == null:
 		return
 	_floor_label.text = str(floor_def.get("name", "%d층" % floor_num))
+	if _mode_label != null:
+		if run_mode and has_node("/root/RunState"):
+			if RunState.daily_mode:
+				_mode_label.text = "오늘의 탑 · %s" % RunState.daily_key
+			else:
+				_mode_label.text = "난이도: %s" % RunState.difficulty_label()
+		else:
+			_mode_label.text = ""
 	_hearts_label.text = _hearts_text()
 	_hearts_label.add_theme_color_override("font_color", COL_DANGER if hearts <= 1 else COL_ROSE)
 	_energy_label.text = "마력 %d / %d" % [energy, energy_per_turn]
@@ -1622,33 +2058,99 @@ func _refresh_enemy() -> void:
 	if _backdrop != null:
 		_backdrop.apply_theme(floor_num, awakened)
 
-func _refresh_hand() -> void:
+func _refresh_hand(animate: bool = true) -> void:
 	if _hand_box == null:
 		return
-	for child in _hand_box.get_children():
-		_hand_box.remove_child(child)
-		child.queue_free()
+	while _hand_uids.size() < hand.size():
+		_hand_uids.append(_next_hand_uid)
+		_next_hand_uid += 1
+	while _hand_uids.size() > hand.size():
+		_hand_uids.pop_back()
+	var old_by_uid: Dictionary = {}
+	for v in _hand_views:
+		if v != null and is_instance_valid(v):
+			old_by_uid[int(v.get_meta("hand_uid", -1))] = v
+	var wanted: Dictionary = {}
+	for uid in _hand_uids:
+		wanted[uid] = true
+	for uid in old_by_uid.keys():
+		if not wanted.has(uid):
+			var removed_view: CardView = old_by_uid[uid]
+			if removed_view.get_parent() == _hand_box:
+				_hand_box.remove_child(removed_view)
+			removed_view.queue_free()
+			old_by_uid.erase(uid)
 	var n: int = hand.size()
-	if n == 0:
-		return
-	var avail: float = maxf(560.0, size.x - 190.0)
-	var gap: float = 6.0
-	var card_w: float = clampf((avail - gap * float(n - 1)) / float(n), 98.0, 150.0)
-	var card_h: float = round(card_w * 1.42)
-	for i in range(n):
-		var cid: String = hand[i]
-		var card_data: Dictionary = card_db.get_card(cid)
-		var view := CardView.new()
-		view.name = "Card%d" % i
-		view.custom_minimum_size = Vector2(card_w, card_h)
-		view.size_flags_vertical = Control.SIZE_SHRINK_END
-		view.setup(card_data, i, int(card_data.get("cost", 0)) <= energy and outcome == "")
-		view.set_state(i == _selected_index and outcome == "" and not _pause_open, hinted_cards.has(i))
-		view.pressed.connect(_on_card_pressed)
-		_hand_box.add_child(view)
+	var ordered: Array[CardView] = []
+	if n > 0:
+		var layer_w: float = _hand_box.size.x
+		if layer_w <= 1.0:
+			layer_w = maxf(560.0, size.x - 186.0)
+		var layer_h: float = _hand_box.size.y
+		if layer_h <= 1.0:
+			layer_h = 218.0
+		var avail: float = maxf(560.0, layer_w)
+		var gap: float = 6.0
+		var card_w: float = clampf((avail - gap * float(n - 1)) / float(n), 98.0, 150.0)
+		var card_h: float = round(card_w * 1.42)
+		var total_w: float = card_w * float(n) + gap * float(n - 1)
+		var start_x: float = maxf(0.0, (layer_w - total_w) * 0.5)
+		var base_y: float = maxf(0.0, layer_h - card_h - 2.0)
+		var reduce_motion: bool = bool(SettingsData.reduced_motion) if has_node("/root/SettingsData") else false
+		var moved_or_new: bool = false
+		for i in range(n):
+			var uid_i: int = _hand_uids[i]
+			var cid: String = hand[i]
+			var card_data: Dictionary = card_db.get_card(cid)
+			var view: CardView = old_by_uid.get(uid_i, null)
+			var is_new: bool = false
+			if view == null:
+				view = CardView.new()
+				view.name = "Card_%d" % uid_i
+				view.set_meta("hand_uid", uid_i)
+				view.pressed.connect(_on_card_pressed)
+				_hand_box.add_child(view)
+				is_new = true
+			view.size = Vector2(card_w, card_h)
+			view.custom_minimum_size = Vector2(card_w, card_h)
+			view.setup(card_data, i, int(card_data.get("cost", 0)) <= energy and outcome == "")
+			view.set_state(i == _selected_index and outcome == "" and not _pause_open, hinted_cards.has(i))
+			var target: Vector2 = Vector2(start_x + float(i) * (card_w + gap), base_y)
+			if reduce_motion or not animate:
+				view.position = target
+				view.modulate.a = 1.0
+			elif is_new:
+				view.position = target + Vector2(0, 22.0)
+				view.modulate.a = 0.0
+				var t_new := view.create_tween()
+				t_new.set_parallel(true)
+				t_new.tween_property(view, "position", target, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				t_new.tween_property(view, "modulate:a", 1.0, 0.12)
+				moved_or_new = true
+			elif view.position.distance_to(target) > 0.5:
+				var t_move := view.create_tween()
+				t_move.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				t_move.tween_property(view, "position", target, 0.16)
+				view.modulate.a = 1.0
+				moved_or_new = true
+			else:
+				view.position = target
+				view.modulate.a = 1.0
+			ordered.append(view)
+		if animate and not reduce_motion and moved_or_new:
+			_hand_animating = true
+			_hand_lock_until = Time.get_ticks_msec() + 175
+		elif not animate or reduce_motion:
+			_hand_animating = false
+			_queued_card_index = -1
+	else:
+		_hand_animating = false
+		_queued_card_index = -1
+	_hand_views = ordered
 	if _feedback_label != null:
 		_feedback_label.text = _feedback_text
 		_feedback_label.add_theme_color_override("font_color", _feedback_color)
+		_apply_feedback_font(_feedback_text)
 
 func _refresh_log() -> void:
 	var count: int = _log_labels.size()
@@ -1663,6 +2165,17 @@ func _refresh_log() -> void:
 func _refresh_buttons() -> void:
 	if _end_turn_btn == null:
 		return
-	_end_turn_btn.disabled = outcome != "" or _ending_turn
-	_hint_btn.disabled = outcome != "" or _ending_turn
+	var ending: bool = outcome != "" or _ending_turn
+	_end_turn_btn.disabled = ending
+	var hint_disabled: bool = ending
+	var hint_label: String = "힌트 (H)"
+	if run_mode and has_node("/root/RunState"):
+		var lim: int = RunState.hint_limit()
+		if lim >= 0:
+			var left: int = maxi(0, int(RunState.hints_remaining))
+			hint_label = "힌트 (H) %d/%d" % [left, lim]
+			if left <= 0:
+				hint_disabled = true
+	_hint_btn.text = hint_label
+	_hint_btn.disabled = hint_disabled
 	_restart_btn.disabled = _ending_turn

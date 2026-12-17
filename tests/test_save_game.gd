@@ -48,7 +48,7 @@ func _init() -> void:
 	check(save1.mark_seen_intro("slime") == false, "적 소개 중복 기록 → false")
 	check(FileAccess.file_exists(TEST_PATH), "발견 즉시 파일 저장")
 	var raw1: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
-	check(int(raw1.get("version", 0)) == 1, "저장 JSON version=1")
+	check(int(raw1.get("version", 0)) == 2, "저장 JSON version=2")
 	check(raw1.get("discovered_cards", []) == ["s_half"] and raw1.get("discovered_sums", []) == ["1/2+1/3=5/6"] and raw1.get("seen_intro", []) == ["slime"], "저장 JSON에 도감 목록 기록")
 	check(raw1.has("best") and raw1.has("stats"), "저장 JSON에 best·stats 포함")
 
@@ -105,6 +105,25 @@ func _init() -> void:
 	check(int(save4.stats.get("perfect_total", -1)) == 0 and int(save4.stats.get("over_total", -1)) == 3, "통계 음수 → 0, 3.0 → 3")
 	check(int(save4.stats.get("fail_total", -1)) == 0 and int(save4.stats.get("runs", -1)) == 2, "통계 문자열 → 0, runs 2.0 → 2")
 
+	# 5b) v1 세이브 → v2 자동 이전 (기존 기록 유지, 새 항목 기본값)
+	write_text(TEST_PATH, JSON.stringify({
+		"version": 1,
+		"best": {"clears": 5, "max_stars": 2, "min_turns": 11, "best_perfect": 8, "best_hearts_left": 4},
+		"discovered_cards": ["s_half", "r_whole"],
+		"discovered_sums": ["1/2+1/3=5/6"],
+		"seen_intro": ["slime"],
+		"stats": {"perfect_total": 30, "over_total": 4, "fail_total": 6, "runs": 8},
+	}))
+	var save_v1 = new_save()
+	check(save_v1.load_progress() == true, "v1 세이브 load 성공(이전)")
+	check(int(save_v1.best.get("clears", 0)) == 5 and int(save_v1.best.get("max_stars", 0)) == 2 and int(save_v1.best.get("min_turns", 0)) == 11, "v1 → v2: best 유지")
+	check(save_v1.discovered_cards == ["s_half", "r_whole"] and save_v1.discovered_sums.size() == 1, "v1 → v2: 도감 유지")
+	check(int(save_v1.stats.get("phase2_first_try_total", -1)) == 0 and int(save_v1.stats.get("runs", 0)) == 8, "v1 → v2: 새 통계 기본값(0)·기존 runs 유지")
+	check(save_v1.mode_clears.is_empty() and save_v1.daily_best.is_empty(), "v1 → v2: mode_clears·daily_best 기본 빈 값")
+	save_v1.save_progress()
+	var raw_v2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
+	check(int(raw_v2.get("version", 0)) == 2, "v1 → v2 저장 후 version=2")
+
 	# 6) 지원하지 않는 버전 → 기본값
 	write_text(TEST_PATH, JSON.stringify({"version": 999, "best": {"clears": 5}}))
 	var save5 = new_save()
@@ -116,6 +135,34 @@ func _init() -> void:
 	save2.reset_progress(true)
 	var raw_reset: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
 	check(int((raw_reset.get("best", {}) as Dictionary).get("clears", -1)) == 0 and (raw_reset.get("discovered_cards", ["x"]) as Array).is_empty(), "reset_progress(true)는 빈 세이브 저장")
+
+	# 8) 난이도별 기록·오늘의 탑·보스 2페 통계
+	if FileAccess.file_exists(TEST_PATH):
+		DirAccess.remove_absolute(abs_path)
+	var save6 = new_save()
+	check(save6.load_progress() == false, "새 파일 없음 → 기본값")
+	save6.record_clear(3, 5, 10, 9, 0, 0, "challenge", "")
+	check(int(save6.best.get("clears", -1)) == 0, "도전 모드 클리어는 표준 best를 갱신하지 않음")
+	check(int(save6.get_mode_clear("challenge").get("clears", 0)) == 1 and int(save6.get_mode_clear("challenge").get("max_stars", 0)) == 3, "도전 모드 mode_clears 기록")
+	save6.record_clear(2, 6, 12, 8, 0, 0, "mastery", "")
+	check(int(save6.get_mode_clear("mastery").get("best_hearts_left", 0)) == 6, "수련 모드 하트 6 허용")
+	save6.record_clear(2, 4, 14, 7, 1, 0, "standard", "")
+	check(int(save6.best.get("clears", 0)) == 1 and int(save6.best.get("max_stars", 0)) == 2, "표준 일반 런은 best 갱신")
+	save6.record_clear(3, 5, 9, 9, 0, 0, "standard", "20261217")
+	check(int(save6.get_daily_best("20261217").get("stars", 0)) == 3 and int(save6.get_daily_best("20261217").get("turns", 0)) == 9, "오늘의 탑 daily_best 기록")
+	check(int(save6.best.get("max_stars", 0)) == 2 and int(save6.best.get("min_turns", 0)) == 14, "오늘의 탑은 일반 best를 갱신하지 않음")
+	save6.record_clear(1, 2, 20, 2, 1, 1, "standard", "20261217")
+	check(int(save6.get_daily_best("20261217").get("stars", 0)) == 3 and int(save6.get_daily_best("20261217").get("turns", 0)) == 9, "오늘의 탑 낮은 기록은 유지")
+	save6.record_phase2_attempts(2, 3)
+	save6.record_phase2_attempts(1, 1)
+	check(int(save6.stats.get("phase2_first_try_success", 0)) == 3 and int(save6.stats.get("phase2_first_try_total", 0)) == 4, "보스 2페 첫 시도 누적 통계")
+	var save7 = new_save()
+	check(save7.load_progress() == true, "v2 저장 복원")
+	check(save7.get_mode_clears() == save6.get_mode_clears() and save7.get_daily_best("20261217") == save6.get_daily_best("20261217"), "mode_clears·daily_best 복원")
+	check(save7.get_stats() == save6.get_stats(), "v2 stats 복원")
+	save6.free()
+	save7.free()
+	save_v1.free()
 
 	if FileAccess.file_exists(TEST_PATH):
 		DirAccess.remove_absolute(abs_path)

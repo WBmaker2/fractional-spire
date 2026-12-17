@@ -1,0 +1,33 @@
+name: Deploy Web build to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install fonttools
+        run: python3 -m pip install fonttools==4.55.0
+      - name: Install Godot 4.8
+        run: |
+          curl -fL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d godot
+          chmod +x godot/Godot_v4.8-stable_linux.x86_64
+          echo "GODOT_BIN=$PWD/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Build web (font subset + PWA files)
+        run: python3 tools/build_web.py
+      - name: Publish gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./build/web
+          force_orphan: false

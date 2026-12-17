@@ -3,7 +3,7 @@
 # 사용법: bash tests/run_all.sh
 set -u
 cd "$(dirname "$0")/.." || exit 1
-GODOT="/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot"
+GODOT="${GODOT_BIN:-/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot}"
 TIMEOUT_BIN="$(command -v timeout || command -v gtimeout || true)"
 tests=(
   test_frac_ops
@@ -15,6 +15,8 @@ tests=(
   test_run_flow
   test_dialogue
   test_prefs
+  test_improvements
+  test_ui_regression
 )
 fail=0
 for t in "${tests[@]}"; do

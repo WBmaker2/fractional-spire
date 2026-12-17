@@ -132,7 +132,88 @@ static func build_sum_key(plays: Array) -> String:
 		return ""
 	return "%s=%s" % ["+".join(parts), _key_text(total)]
 
-# --- 보상 3장 뽑기 (시드 고정 RNG) -------------------------------------------
+## 통분 과정 보조 줄 — 예: 1/2 + 1/3 = 3/6 + 2/6 = 5/6
+## 분모가 모두 같거나 항목이 1개 이하면 빈 문자열. plays는 build_formula와 같은 형식.
+static func conversion_line(plays: Array) -> String:
+	if plays.size() < 2:
+		return ""
+	var labels: PackedStringArray = PackedStringArray()
+	var values: Array[Dictionary] = []
+	var lcm: int = 1
+	var first_den: int = -1
+	var all_same := true
+	for raw in plays:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var play: Dictionary = raw
+		var base := _frac(play.get("base", play.get("value", Frac.zero())))
+		var mult: int = maxi(1, int(play.get("multiplier", 1)))
+		var value := _frac(play.get("value", Frac.mul_f(base, mult)))
+		if mult > 1:
+			labels.append("%s × %d" % [Frac.text_f(base), mult])
+		else:
+			labels.append(Frac.text_f(base))
+		values.append(value)
+		var d: int = maxi(1, int(value.get("den", 1)))
+		if first_den < 0:
+			first_den = d
+		elif d != first_den:
+			all_same = false
+		lcm = lcm / Frac.gcd(lcm, d) * d
+	if labels.size() < 2 or all_same or lcm <= 1:
+		return ""
+	var conv: PackedStringArray = PackedStringArray()
+	var total := Frac.zero()
+	for value in values:
+		var d: int = maxi(1, int(value.get("den", 1)))
+		var n: int = int(value.get("num", 0)) * (lcm / d)
+		conv.append("%d/%d" % [n, lcm])
+		total = Frac.add_f(total, value)
+	var total_lcm: int = int(total.get("num", 0)) * (lcm / maxi(1, int(total.get("den", 1))))
+	return "%s = %s = %d/%d" % [" + ".join(labels), " + ".join(conv), total_lcm, lcm]
+
+## 오답 비교 보조 줄 — 예: 공격 3/4 vs 방패 1/2 — 3/4 = 9/12, 1/2 = 6/12 → 1/4 부족
+## 같으면 빈 문자열. can_convert=false면 통분 표기 없이 차이만 설명한다.
+static func explain_gap(shield: Dictionary, intent: Dictionary, can_convert: bool = true) -> String:
+	var s := _frac(shield)
+	var it := _frac(intent)
+	var c: int = Frac.cmp_f(s, it)
+	if c == 0:
+		return ""
+	var diff := Frac.sub_f(it, s) if c < 0 else Frac.sub_f(s, it)
+	var word: String = "부족" if c < 0 else "초과"
+	var intro: String = "공격 %s vs 방패 %s" % [Frac.text_f(it), Frac.text_f(s)] if c < 0 else "방패 %s vs 공격 %s" % [Frac.text_f(s), Frac.text_f(it)]
+	if int(s.get("num", 0)) == 0 or int(it.get("num", 0)) == 0:
+		return "%s — %s %s" % [intro, Frac.text_f(diff), word]
+	if can_convert and int(it.get("den", 1)) != int(s.get("den", 1)):
+		var iden: int = maxi(1, int(it.get("den", 1)))
+		var sden: int = maxi(1, int(s.get("den", 1)))
+		var lcm: int = iden / Frac.gcd(iden, sden) * sden
+		if lcm > 1:
+			var parts: PackedStringArray = PackedStringArray()
+			# 이미 분모가 공통분모인 쪽은 반복하지 않고, 변환이 필요한 쪽만 보여 준다
+			if c < 0:
+				if iden != lcm:
+					parts.append("%s = %d/%d" % [Frac.text_f(it), int(it.get("num", 0)) * (lcm / iden), lcm])
+				if sden != lcm:
+					parts.append("%s = %d/%d" % [Frac.text_f(s), int(s.get("num", 0)) * (lcm / sden), lcm])
+			else:
+				if sden != lcm:
+					parts.append("%s = %d/%d" % [Frac.text_f(s), int(s.get("num", 0)) * (lcm / sden), lcm])
+				if iden != lcm:
+					parts.append("%s = %d/%d" % [Frac.text_f(it), int(it.get("num", 0)) * (lcm / iden), lcm])
+			if not parts.is_empty():
+				return "%s — %s → %s %s" % [intro, ", ".join(parts), Frac.text_f(diff), word]
+	return "%s — %s %s" % [intro, Frac.text_f(diff), word]
+
+## 최소 부족량: max(need - have, 0)
+static func shortfall(have: Dictionary, need: Dictionary) -> Dictionary:
+	var d: Dictionary = Frac.sub_f(_frac(need), _frac(have))
+	if int(d.get("num", 0)) < 0:
+		return Frac.zero()
+	return d
+
+## --- 보상 3장 뽑기 (시드 고정 RNG) -------------------------------------------
 
 ## card_pool: 카드 Dictionary 배열(각 "id", "rarity"), weights: {"common":62,...}
 ## 희귀도 가중 랜덤으로 count장을 중복 없이 뽑아 id 배열을 돌려준다.
@@ -263,6 +344,68 @@ static func find_exact_subsets(hand: Array, energy_left: int, need: Dictionary) 
 			"excess": (best_over["excess"] as Dictionary).duplicate(),
 		}
 	return {"status": "none", "cards": [], "aura": -1, "total": Frac.zero(), "excess": Frac.zero()}
+
+## 이번 손패·마력으로 만들 수 있는 최대 방패 합계 (오라 최대 1장, 가장 큰 수호 카드에 적용)
+## 반환: {"total": Frac, "cards": [수호 카드 손패 인덱스...], "aura": 오라 손패 인덱스 또는 -1, "energy": 비용}
+static func max_shield(hand: Array, energy_left: int) -> Dictionary:
+	var best := {"total": Frac.zero(), "cards": [], "aura": -1, "energy": 0}
+	var shield_idx: Array[int] = []
+	var aura_idx: Array[int] = []
+	for i in hand.size():
+		var raw: Variant = hand[i]
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var card: Dictionary = raw
+		var kind: String = str(card.get("kind", ""))
+		if kind == "shield":
+			shield_idx.append(i)
+		elif kind == "aura":
+			aura_idx.append(i)
+	var n := shield_idx.size()
+	if n == 0:
+		return best
+	var total_masks := 1 << n
+	for mask in range(1, total_masks):
+		var subset_cards: Array[int] = []
+		var cost_sum := 0
+		var sum := Frac.zero()
+		var max_val := Frac.zero()
+		for b in range(n):
+			if (mask >> b) & 1:
+				var idx: int = shield_idx[b]
+				var card: Dictionary = hand[idx]
+				subset_cards.append(idx)
+				cost_sum += int(card.get("cost", 0))
+				var val := Frac.simplify(int(card.get("num", 0)), int(card.get("den", 1)))
+				sum = Frac.add_f(sum, val)
+				if Frac.cmp_f(val, max_val) > 0:
+					max_val = val
+		if cost_sum > energy_left:
+			continue
+		_consider_max_shield(best, subset_cards, -1, sum, cost_sum)
+		for ai in aura_idx:
+			var acard: Dictionary = hand[ai]
+			var e_total: int = cost_sum + int(acard.get("cost", 0))
+			if e_total > energy_left:
+				continue
+			var mult: int = maxi(2, int(acard.get("next_shield_multiplier", 2)))
+			var total: Dictionary = Frac.add_f(sum, Frac.mul_f(max_val, mult - 1))
+			_consider_max_shield(best, subset_cards, ai, total, e_total)
+	return best
+
+static func _consider_max_shield(best: Dictionary, cards: Array[int], aura: int, total: Dictionary, energy: int) -> void:
+	var cmp: int = Frac.cmp_f(total, best["total"])
+	if cmp < 0:
+		return
+	if cmp == 0:
+		if int(best.get("energy", 0)) > 0 and energy > int(best["energy"]):
+			return
+		if energy == int(best["energy"]) and (best["cards"] as Array).size() > 0 and cards.size() >= (best["cards"] as Array).size():
+			return
+	best["total"] = total.duplicate()
+	best["cards"] = cards.duplicate()
+	best["aura"] = aura
+	best["energy"] = energy
 
 ## 힌트 결과가 쓰는 총 마력 (수호 카드 + 오라)
 static func combo_energy(hand: Array, result: Dictionary) -> int:

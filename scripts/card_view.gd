@@ -55,13 +55,20 @@ func _ready() -> void:
 		mouse_exited.connect(_on_mouse_exited)
 	if not resized.is_connected(_update_pivot):
 		resized.connect(_update_pivot)
+	if has_node("/root/SettingsData") and not SettingsData.changed.is_connected(_on_settings_changed):
+		SettingsData.changed.connect(_on_settings_changed)
 	_update_pivot.call_deferred()
+
+func _on_settings_changed() -> void:
+	queue_redraw()
 
 func _update_pivot() -> void:
 	pivot_offset = size * 0.5
 
 func _process(delta: float) -> void:
 	if selected or hinted:
+		if _reduced_motion():
+			return
 		_hint_t += delta
 		queue_redraw()
 
@@ -117,6 +124,11 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			pressed.emit(self)
+			accept_event()
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
 			pressed.emit(self)
 			accept_event()
 
@@ -225,7 +237,7 @@ func _draw() -> void:
 	var cost_col: Color = COL_GOLD if playable else COL_DANGER
 	draw_string(font, cost_c + Vector2(-cost_size.x * 0.5, cost_size.y * 0.32), cost_str, HORIZONTAL_ALIGNMENT_LEFT, -1, cost_font, cost_col)
 
-	# 종류 배지 (위 가운데 — 비용 원과 희귀도 배지 사이)
+	# 종류 배지 (위 가운데 — 비용 원과 희귀도 배지 사이) + 작은 아이콘
 	var kind: String = str(card.get("kind", "shield"))
 	var kind_label: String = "수호" if kind == "shield" else ("오라" if kind == "aura" else "드로우")
 	var kind_font: int = maxi(10, int(round(w * 0.076)))
@@ -234,7 +246,13 @@ func _draw() -> void:
 	if badge_text.is_empty():
 		type_w = w * 0.50
 	var type_y: float = 6.0 + bh * 0.5 + float(kind_font) * 0.36
-	draw_string(font, Vector2(type_x, type_y), kind_label, HORIZONTAL_ALIGNMENT_CENTER, type_w, kind_font, accent.darkened(0.15))
+	var kind_col: Color = accent.darkened(0.15)
+	var label_w: float = font.get_string_size(kind_label, HORIZONTAL_ALIGNMENT_LEFT, -1, kind_font).x
+	var icon_r: float = clampf(w * 0.034, 4.5, 6.5)
+	var total_w: float = icon_r * 2.0 + 3.0 + label_w
+	var start_x: float = type_x + maxf(0.0, (type_w - total_w) * 0.5)
+	_draw_kind_icon(kind, Vector2(start_x + icon_r, 6.0 + bh * 0.5), icon_r, kind_col)
+	draw_string(font, Vector2(start_x + icon_r * 2.0 + 3.0, type_y), kind_label, HORIZONTAL_ALIGNMENT_LEFT, -1, kind_font, kind_col)
 
 	# 가운데 값
 	var cx: float = w * 0.5
@@ -289,8 +307,41 @@ func _draw() -> void:
 		name_font = maxi(11, int(round(float(name_font) * (w - 14.0) / name_width)))
 	draw_string(font, Vector2(4, h * 0.715), name_text, HORIZONTAL_ALIGNMENT_CENTER, w - 8.0, name_font, COL_INK)
 
-	# 설명 (줄바꿈)
-	var desc: String = str(card.get("desc", ""))
-	var desc_font: int = clampi(int(round(w * 0.076)), 10, 13)
+	# 설명 (줄바꿈) — 최소 12px, 설정 글자 크기 배율 반영
+	var desc: String = _short_desc(card)
+	var desc_font: int = clampi(int(round(w * 0.082)), 12, 17)
+	var text_scale: float = 1.0
+	if has_node("/root/SettingsData"):
+		text_scale = float(SettingsData.get_text_scale())
+	desc_font = clampi(int(round(float(desc_font) * text_scale)), 12, 18)
 	var desc_color: Color = COL_MUTED if playable else Color("8b846f")
-	draw_multiline_string(font, Vector2(8, h * 0.79), desc, HORIZONTAL_ALIGNMENT_CENTER, w - 16.0, desc_font, 2, desc_color)
+	draw_multiline_string(font, Vector2(7, h * 0.785), desc, HORIZONTAL_ALIGNMENT_CENTER, w - 14.0, desc_font, 2, desc_color)
+
+func _short_desc(card_data: Dictionary) -> String:
+	var kind: String = str(card_data.get("kind", "shield"))
+	if kind == "aura":
+		return "다음 수호 ×%d" % maxi(2, int(card_data.get("next_shield_multiplier", 2)))
+	if kind == "draw":
+		return "카드 +%d장" % maxi(1, int(card_data.get("draw", 1)))
+	return str(card_data.get("desc", ""))
+
+func _draw_kind_icon(kind: String, center: Vector2, r: float, color: Color) -> void:
+	match kind:
+		"shield":
+			var pts := PackedVector2Array([
+				center + Vector2(-r * 0.85, -r * 0.9), center + Vector2(r * 0.85, -r * 0.9),
+				center + Vector2(r * 0.85, r * 0.08), center + Vector2(0, r * 1.05), center + Vector2(-r * 0.85, r * 0.08),
+			])
+			draw_colored_polygon(pts, color)
+			draw_line(center + Vector2(0, -r * 0.55), center + Vector2(0, r * 0.45), COL_BG, maxf(1.0, r * 0.24), true)
+		"aura":
+			var star := PackedVector2Array()
+			for i in range(8):
+				var rad: float = r * (1.0 if i % 2 == 0 else 0.42)
+				var a: float = -PI / 2.0 + float(i) * TAU / 8.0
+				star.append(center + Vector2(cos(a), sin(a)) * rad)
+			draw_colored_polygon(star, color)
+		_:
+			# 드로우: 겹친 카드 두 장
+			draw_rect(Rect2(center + Vector2(-r * 0.85, -r * 0.75), Vector2(r * 1.15, r * 1.5)), Color(color.r, color.g, color.b, 0.55))
+			draw_rect(Rect2(center + Vector2(-r * 0.25, -r * 0.45), Vector2(r * 1.15, r * 1.5)), color, false, maxf(1.2, r * 0.22))

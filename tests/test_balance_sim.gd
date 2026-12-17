@@ -119,10 +119,11 @@ func _init() -> void:
 	var stats_b := _simulate(db, augmented, hand_size, TRIALS, SEED + 1)
 	_print_table("B. 시작 덱 + 보상 2장(%s) → 무작위 %d장 손패 (마력 %d)" % [", ".join(picked_rewards), hand_size, ENERGY], stats_b)
 	var exact_b: Array = stats_b["exact"]
-	# B는 4/3에 도움이 되지 않는 보상 2장을 무작위로 받은 '하한' 시나리오라 50% 이상만 보장한다.
-	# (대표 보상 조합 C에서는 보스 2페 세 의도 모두 55% 이상)
+	# B는 4/3에 도움이 되지 않는 보상 2장을 무작위로 받은 '하한' 시나리오다.
+	# v1.1에서 보상 풀이 12종→16종(분모 8 가문·쌍둥이 룬 추가)으로 넓어져 무작위 하한은 35% 이상만 보장한다.
+	# (시작 덱만 쓰는 A와 대표 보상 조합 C에서는 보스 2페 세 의도 모두 55% 이상)
 	for idx in INTENT_NAMES.size():
-		check(int(exact_b[idx]) * 100 >= TRIALS * 50, "B: 의도 %s 정확 조합 존재율 50%% 이상(하한) (%.2f%%)" % [INTENT_NAMES[idx], float(exact_b[idx]) / float(TRIALS) * 100.0])
+		check(int(exact_b[idx]) * 100 >= TRIALS * 35, "B: 의도 %s 정확 조합 존재율 35%% 이상(하한) (%.2f%%)" % [INTENT_NAMES[idx], float(exact_b[idx]) / float(TRIALS) * 100.0])
 
 	# C) 보스 2페 대비 대표 보상 조합 참고치
 	var useful_pairs: Array = [

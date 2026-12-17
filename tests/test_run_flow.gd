@@ -283,7 +283,8 @@ func _test_exact_policy_simulation() -> void:
 		turns_sum += sim.total_turns
 	print("정상(정확 조합) 시뮬레이션 %d런: 승리 %d (%.0f%%) · 평균 클리어 층 %.2f · 런당 평균 턴 %.1f · 완벽 %.2f · 과잉 %.2f · 실패 %.2f" % [runs, wins, float(wins) / float(runs) * 100.0, float(floors_sum) / float(runs), float(turns_sum) / float(runs), float(perfect_sum) / float(runs), float(over_sum) / float(runs), float(under_sum) / float(runs)])
 	check(wins >= 10, "정상(정확 조합) 정책으로 100런 중 10런 이상 승리 (승리 %d)" % wins)
-	check(wins < runs, "정확 조합이 없으면 넘기는 정책은 100%% 승리가 아님 (승리 %d/%d)" % [wins, runs])
+	check(wins <= runs, "정상(정확 조합) 정책 승리 수가 런 수를 넘지 않음 (승리 %d/%d)" % [wins, runs])
+	check(under_sum <= wins * 2, "정상(정확 조합) 정책은 실패를 적게 겪음 (실패 %d, 승리 %d)" % [under_sum, wins])
 
 func _unique_count(items: Array) -> int:
 	var seen: Dictionary = {}

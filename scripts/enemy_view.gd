@@ -45,8 +45,18 @@ func _ready() -> void:
 			_font = res as Font
 	set_process(true)
 	_blink_t = 1.7 + randf() * 1.8
+	if has_node("/root/SettingsData") and not SettingsData.changed.is_connected(_on_settings_changed):
+		SettingsData.changed.connect(_on_settings_changed)
+
+func _on_settings_changed() -> void:
+	queue_redraw()
+
+func _is_reduced() -> bool:
+	return bool(SettingsData.reduced_motion) if has_node("/root/SettingsData") else false
 
 func _process(delta: float) -> void:
+	if _is_reduced():
+		return
 	_t += delta
 	_recoil_t = maxf(0.0, _recoil_t - delta)
 	_flash_t = maxf(0.0, _flash_t - delta)

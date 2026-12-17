@@ -1,7 +1,8 @@
 extends Node
-# SettingsData — 접근성·사용자 환경 설정 (움직임 줄이기, 글자 크기 3단계, 음소거)
-# 볼륨·화면 설정은 SettingsManager(user://settings.cfg), 접근성 설정은 user://fractional_spire_prefs.cfg에 저장한다.
-# 선행 프로젝트 fraction-gems/scripts/user_settings.gd를 재사용했다.
+# SettingsData — 접근성·게임 환경 설정
+# 볼륨·화면 설정은 SettingsManager(user://settings.cfg), 나머지는 user://fractional_spire_prefs.cfg에 저장한다.
+# 항목: 움직임 줄이기, 글자 크기 3단계, 음소거, 힌트 방식(바로 답/단계별), 통분 과정 보기, 읽어 주기(TTS), 난이도
+# 선행 프로젝트 fraction-gems/scripts/user_settings.gd를 재사용·확장했다.
 
 signal changed
 
@@ -9,10 +10,23 @@ const PREFS_PATH := "user://fractional_spire_prefs.cfg"
 const TEXT_SCALES := [0.9, 1.0, 1.15]
 const TEXT_SCALE_LABELS := ["작게", "보통", "크게"]
 const DEFAULT_TEXT_LEVEL := 1
+const DIFFICULTIES: Array[String] = ["mastery", "standard", "challenge"]
+const DIFFICULTY_LABELS := {"mastery": "수련", "standard": "표준", "challenge": "도전"}
+const DIFFICULTY_DETAILS := {
+	"mastery": "수련: 하트 6 · 힌트 자유",
+	"standard": "표준: 하트 5 · 힌트 자유",
+	"challenge": "도전: 하트 4 · 힌트 2회 (자동 힌트 없음)",
+}
+const DIFFICULTY_HEARTS := {"mastery": 6, "standard": 5, "challenge": 4}
+const DIFFICULTY_HINT_LIMIT := {"mastery": -1, "standard": -1, "challenge": 2}
 
 var reduced_motion: bool = false
 var text_scale_level: int = DEFAULT_TEXT_LEVEL
 var muted: bool = false
+var hint_progressive: bool = false
+var show_steps: bool = true
+var tts_enabled: bool = false
+var difficulty: String = "standard"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,17 +50,31 @@ func load_prefs() -> void:
 	reduced_motion = false
 	text_scale_level = DEFAULT_TEXT_LEVEL
 	muted = false
+	hint_progressive = false
+	show_steps = true
+	tts_enabled = false
+	difficulty = "standard"
 	var cfg := ConfigFile.new()
 	if cfg.load(PREFS_PATH) == OK:
 		reduced_motion = bool(cfg.get_value("accessibility", "reduced_motion", false))
 		text_scale_level = clampi(int(cfg.get_value("accessibility", "text_scale_level", DEFAULT_TEXT_LEVEL)), 0, TEXT_SCALES.size() - 1)
+		hint_progressive = bool(cfg.get_value("accessibility", "hint_progressive", false))
+		show_steps = bool(cfg.get_value("accessibility", "show_steps", true))
+		tts_enabled = bool(cfg.get_value("accessibility", "tts_enabled", false))
 		muted = bool(cfg.get_value("audio", "muted", false))
+		var d: String = str(cfg.get_value("game", "difficulty", "standard"))
+		if DIFFICULTIES.has(d):
+			difficulty = d
 
 func save_prefs() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("accessibility", "reduced_motion", reduced_motion)
 	cfg.set_value("accessibility", "text_scale_level", text_scale_level)
+	cfg.set_value("accessibility", "hint_progressive", hint_progressive)
+	cfg.set_value("accessibility", "show_steps", show_steps)
+	cfg.set_value("accessibility", "tts_enabled", tts_enabled)
 	cfg.set_value("audio", "muted", muted)
+	cfg.set_value("game", "difficulty", difficulty)
 	cfg.save(PREFS_PATH)
 
 func get_text_scale() -> float:
@@ -70,6 +98,58 @@ func set_text_scale_level(level: int) -> void:
 	save_prefs()
 	apply_text_scale()
 	changed.emit()
+
+func set_hint_progressive(value: bool) -> void:
+	if hint_progressive == value:
+		return
+	hint_progressive = value
+	save_prefs()
+	changed.emit()
+
+func set_show_steps(value: bool) -> void:
+	if show_steps == value:
+		return
+	show_steps = value
+	save_prefs()
+	changed.emit()
+
+func set_tts_enabled(value: bool) -> void:
+	if tts_enabled == value:
+		return
+	tts_enabled = value
+	save_prefs()
+	changed.emit()
+
+func set_difficulty(value: String) -> void:
+	if not DIFFICULTIES.has(value) or difficulty == value:
+		return
+	difficulty = value
+	save_prefs()
+	changed.emit()
+
+## 난이도 순환 (수련 → 표준 → 도전 → 수련)
+func cycle_difficulty() -> String:
+	var idx: int = DIFFICULTIES.find(difficulty)
+	difficulty = DIFFICULTIES[(idx + 1) % DIFFICULTIES.size()]
+	save_prefs()
+	changed.emit()
+	return difficulty
+
+func get_difficulty_label(value: String = "") -> String:
+	var d: String = difficulty if value.is_empty() else value
+	return str(DIFFICULTY_LABELS.get(d, "표준"))
+
+func get_difficulty_detail(value: String = "") -> String:
+	var d: String = difficulty if value.is_empty() else value
+	return str(DIFFICULTY_DETAILS.get(d, DIFFICULTY_DETAILS["standard"]))
+
+func difficulty_hearts(value: String = "") -> int:
+	var d: String = difficulty if value.is_empty() else value
+	return int(DIFFICULTY_HEARTS.get(d, 5))
+
+func difficulty_hint_limit(value: String = "") -> int:
+	var d: String = difficulty if value.is_empty() else value
+	return int(DIFFICULTY_HINT_LIMIT.get(d, -1))
 
 func toggle_mute() -> bool:
 	muted = not muted

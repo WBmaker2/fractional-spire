@@ -35,6 +35,14 @@ func _ready() -> void:
 			"size": rng.randf_range(1.6, 3.2),
 		})
 	set_process(true)
+	if has_node("/root/SettingsData") and not SettingsData.changed.is_connected(_on_settings_changed):
+		SettingsData.changed.connect(_on_settings_changed)
+
+func _on_settings_changed() -> void:
+	queue_redraw()
+
+func _is_reduced() -> bool:
+	return bool(SettingsData.reduced_motion) if has_node("/root/SettingsData") else false
 
 func apply_theme(p_floor: int, p_awakened: bool) -> void:
 	if floor_num == p_floor and awakened == p_awakened:
@@ -44,12 +52,10 @@ func apply_theme(p_floor: int, p_awakened: bool) -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	if _is_reduced():
+		return
 	_t += delta
-	var reduced: bool = false
-	if has_node("/root/SettingsData"):
-		reduced = bool(get_node("/root/SettingsData").get("reduced_motion"))
-	if not reduced:
-		queue_redraw()
+	queue_redraw()
 
 func _arch_points(cx: float, top_y: float, radius: float, bottom_y: float, steps: int = 28) -> PackedVector2Array:
 	var pts := PackedVector2Array()
