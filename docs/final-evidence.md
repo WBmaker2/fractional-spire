@@ -20,7 +20,7 @@ python3 tools/build_web.py
 
 | 파일 | 크기 | gzip |
 | --- | ---: | ---: |
-| `index.pck` | **1,220.5 KB (1.19 MB)** — 목표 3 MB 이하 ✓ (v1.0.0 최종 빌드, 배포본과 SHA-256 일치) | 1.03 MB |
+| `index.pck` | **1,220.5 KB (1.19 MB)** — 목표 3 MB 이하 ✓ (v1.0.0 최종 빌드, GitHub Actions 배포 워크플로로 게시) | 1.03 MB |
 | `index.wasm` | 31,262.1 KB | 9.08 MB |
 | `index.js` | 276.2 KB | 0.07 MB |
 | `index.html`·PWA(`sw.js`·manifest) 외 아이콘·워클릿·라이선스 | ~73 KB | — |
@@ -103,7 +103,7 @@ bash tests/run_all.sh
 - **UI 회귀 스위트:** 이전 치명 버그(턴 1 이후 버튼 비활성), 손패 슬라이드·큐 클릭·자동 선택, 힌트 문구 갱신, 단계별 힌트, 통분 보조 줄·막을 수 없는 턴 문구, 소담 다시 보기, 일시정지 규칙/덱, 토스트, 오버레이 지연, 도전 모드 힌트 2회 제한을 headless Battle 씬에서 검사한다.
 - **규칙·상태 스위트:** `max_shield`·`shortfall`·`conversion_line`·`explain_gap`, 난이도별 하트/힌트, 오늘의 탑 시드 결정성, 2페 첫 시도 기록·스냅샷 복원, v1→v2 세이브 이전, 신규 카드 조합을 검사한다.
 - 게이트 grep: `Spark.`·`GodotxLabelUp.`·`Juice.`·`PulseLiteUI.` 직접 호출은 `scripts/feel.gd` 밖에 0건.
-- CI/CD: `.github/workflows/ci.yml`(push/PR/manual, Godot 4.8 설치→import→`tests/run_all.sh`) — **GitHub Actions CI 통과 확인(Linux, Godot 4.8, 2분 27초)**, `.github/workflows/deploy.yml`(수동 빌드→gh-pages 게시), `tools/qa_smoke.sh`(ego-browser 스모크). `GODOT_BIN` 환경변수로 Godot 경로 지정 지원. 첫 CI 실행은 워크플로 YAML의 `run:` 따옴표 오류로 시작 전 실패했고, 수정 후 통과했다.
+- CI/CD: `.github/workflows/ci.yml`(push/PR/manual, Godot 4.8 설치→import→`tests/run_all.sh`) — **GitHub Actions CI 통과 확인(Linux, Godot 4.8, 2분 27초)**, `.github/workflows/deploy.yml`(수동 실행, Godot 4.8·Web 템플릿·fonttools 설치→빌드→gh-pages 게시) — **배포 워크플로 통과 확인(58초)**, `tools/qa_smoke.sh`(ego-browser 스모크). `GODOT_BIN` 환경변수로 Godot 경로 지정 지원. 첫 CI 실행은 워크플로 YAML의 `run:` 따옴표 오류로, 첫 배포 워크플로 실행은 Web export 템플릿 미설치로 실패했고 각각 수정 후 통과했다.
 - 접근성: godot-ai MCP에서 설정 토글·저장 파일 생성, 크레딧/업데이트 탭, 일시정지(Esc)→설정→닫기, **키보드만으로 1층 클리어**(Enter·→·Enter·E), 마우스 클릭 카드·보상 선택, 첫 과잉 방어 말풍선, 움직임 줄이기 상태 정상 동작(오류 0) 확인. v1.0.0에서 힌트 방식·통분 과정 보기·읽어 주기(TTS)·난이도 옵션을 추가하고 움직임 줄이기에서 정적 장면 리드로우를 중지했다.
 
 ## 4. 6가지 통합 테스트 (증거 상태)
@@ -123,4 +123,4 @@ bash tests/run_all.sh
 - **터치 하드웨어:** Godot 웹은 터치를 마우스로 에뮬레이트하므로 탭 경로(카드·보상 클릭)는 검증했으나, 실제 태블릿 가로에서 탭 정확도·카드 폭·44px 버튼 체감은 실기 확인 필요.
 - **웹 오디오·TTS:** 첫 입력 후 배경 음악·효과음 재생(브라우저 자동재생 정책 대응)과 읽어 주기(`speechSynthesis`, ko-KR) 호출 경로를 넣었고 로그 오류는 없었으나, 실제 소리 크기·겹침·발음은 브라우저에서 귀로 확인 필요.
 - **후속 개선(선택):** 고대비 테마·카드 패턴 병기, `battle.gd` 전면 분리(아키텍처 문서에 순서 제안), 보상 첫 획득 카드의 2층 첫 턴 소담 안내, 실제 학생 데이터 기반 밸런스 조정.
-- **배포 완료:** GitHub 공개 저장소 https://github.com/WBmaker2/fractional-spire (`main` 소스, `gh-pages` 웹 빌드) · GitHub Pages **https://wbmaker2.github.io/fractional-spire/** — HTTP 200, `index.pck` 1.19 MB(배포본 SHA-256 = 로컬 빌드) 정상 제공. ego-browser로 AI 초등 페르소나 테스트(마우스 전용 진행·패배 재도전·고정 시드 전체 런)와 v1.0.0 개선 기능(도감·난이도·힌트·일시정지·PWA 오프라인)을 확인.
+- **배포 완료:** GitHub 공개 저장소 https://github.com/WBmaker2/fractional-spire (`main` 소스, `gh-pages` 웹 빌드) · GitHub Pages **https://wbmaker2.github.io/fractional-spire/** — HTTP 200, `index.pck` 1.19 MB(1,249,776 bytes, 로컬 빌드와 동일 크기) 정상 제공, Pages `built`, 수동 `deploy.yml` 워크플로 성공. ego-browser로 AI 초등 페르소나 테스트(마우스 전용 진행·패배 재도전·고정 시드 전체 런)와 v1.0.0 개선 기능(도감·난이도·힌트·일시정지·PWA 오프라인)을 확인.
