@@ -17,7 +17,8 @@
 - ego-browser 최종 로컬 빌드에서 고대비 테마 설정/전투/보상, 학습 기록 팝업, 리팩터링 후 고정 시드 1층 리플레이 확인
 - `tools/balance_report.py` 샘플 JSON 리포트 생성 확인
 - 웹 빌드 `index.pck` 1.24 MB(1,266.2 KB), 전체 gzip 10.22 MB(예산 이내)
-- 재배포: https://wbmaker2.github.io/fractional-spire/ (Pages `built`, `index.pck` 1.24 MB 정상 제공, GitHub Actions CI·배포 워크플로 확인)
+- GitHub Actions CI 통과(12개 스위트, 2분 36초) · 배포 워크플로 성공(1분 10초)
+- 재배포: https://wbmaker2.github.io/fractional-spire/ (Pages `built`, HTTP 200, `index.pck` 1.24 MB = 1,296,544 bytes 정상 제공)
 - 실제 학생 3~5명 플레이테스트·실제 학생 데이터 수집·수치 조정·태블릿 터치·소리/TTS 귀 확인은 미실시
 
 ## v1.0.0 — 2026-12-17 (개선 로드맵 전면 구현: 손패·힌트·도감·난이도·오늘의 탑·PWA)
