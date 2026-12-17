@@ -1,6 +1,7 @@
 # 분수 마법 카드 배틀: 균형의 탑 (Fractional Spire)
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
+> **배포됨:** https://wbmaker2.github.io/fractional-spire/ (GitHub: https://github.com/WBmaker2/fractional-spire)
 > **현재 상태 (2026-12-17):** **Phase 0~6 완료 (사람 플레이테스트만 미실시).** 3개 층 연속 런·힌트·보상·재도전·세이브·도감, `feel.gd` 손맛 연출, 코드 벡터 카드·적 3종·소담·마법진·탑 배경, 합성 효과음·배경 음악, 셰이더 전환, 설정·접근성·Dialogue Manager 대사·크레딧까지 구현하고 **웹 빌드**를 만들었다: `build/web/` (index.pck **1.14 MB**, gzip 전체 **10.13 MB**). ego-browser에서 웹 빌드로 **처음 → 3개 층 → 보스 클리어(★★☆)** 를 실제 키보드·마우스로 재생 확인, 1280×720·1024×768(태블릿 가로)·세로 긴 창 레이아웃 확인. 자동 테스트 9개 스위트 525개 통과. 증거: [docs/final-evidence.md](docs/final-evidence.md) · 스크린샷: [docs/screenshots/](docs/screenshots/) · **남은 일: 학생 3~5명 플레이테스트**([docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md), 미실시)와 (선택) GitHub Pages 배포.
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
@@ -81,7 +82,7 @@ cd build/web && python3 -m http.server 8765 --bind 127.0.0.1
 - 게임 조작: `Enter`(타이틀 시작·선택 카드 내기) · `←→`/`A·D` 카드 선택 · `1~9` 카드 사용 · `E` 턴 종료 · `H` 힌트(10초 idle 자동 힌트도 있음) · `R` 이 층 다시 도전/한 판 더 · `Esc` 일시정지·모달 닫기 · `M` 음소거. 마우스/터치로 카드·버튼 클릭.
 - F5(메인 씬)는 `scenes/title.tscn`입니다. 타이틀에서 "탑에 오르기"로 시작합니다.
 - 구현 진행 기록은 [docs/UPDATELOG.md](docs/UPDATELOG.md), Phase 3 검증은 [docs/phase3-gate.md](docs/phase3-gate.md), 밸런스는 [docs/balance-sim.md](docs/balance-sim.md), 최종 QA·증거는 [docs/final-evidence.md](docs/final-evidence.md)를 보세요.
-- (선택) GitHub Pages 배포는 저장소를 만든 뒤 `tools/deploy_pages.sh`(선행 프로젝트 방식)로 `build/web/`을 `gh-pages` 브랜치에 올립니다. 이번 세션에서는 배포하지 않았습니다.
+- **배포:** https://wbmaker2.github.io/fractional-spire/ — `main` 브랜치(소스)와 `gh-pages` 브랜치(웹 빌드)로 구성. 다시 배포하려면 `./tools/deploy_pages.sh` 실행 후 GitHub Pages 빌드 완료를 확인합니다.
 
 - 참고: `addons/deckbuilder_kit/`·`addons/inventory_kit/`은 해부·참고용으로만 두고 게임 코드와 웹 빌드에는 사용하지 않습니다(경로 B — [docs/deckbuilder-anatomy.md](docs/deckbuilder-anatomy.md) §9).
 

@@ -1,5 +1,13 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.8.1 — 2026-12-17 (GitHub 저장소·Pages 배포)
+
+### 배포
+- GitHub 공개 저장소: https://github.com/WBmaker2/fractional-spire (`main`: 소스, `gh-pages`: 웹 빌드)
+- GitHub Pages: **https://wbmaker2.github.io/fractional-spire/** — HTTP 200, `index.pck` 1.14 MB·`index.wasm`·`index.js` 정상 제공, `index.html` `lang="ko"`
+- `tools/deploy_pages.sh` 실행으로 `gh-pages` 브랜치 배포 완료, Pages 빌드 상태 `built` 확인
+- ego-browser로 배포 URL에서 타이틀 → 시작 → 1층 완벽 방어(`1`, `E`) 동작 확인
+
 ## v0.8.0 — 2026-12-17 (Phase 6: 웹 빌드·QA·증거)
 
 ### 추가
