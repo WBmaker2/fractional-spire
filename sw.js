@@ -1,5 +1,5 @@
 // 분수 마법 카드 배틀 — 서비스 워커 (오프라인 실행·홈 화면 설치)
-const CACHE_NAME = 'fractional-spire-d19a6835de';
+const CACHE_NAME = 'fractional-spire-2f33a99b2f';
 const CORE_ASSETS = [
   './', './index.html', './index.js', './index.wasm', './index.pck',
   './index.icon.png', './index.apple-touch-icon.png', './index.png',
