@@ -127,6 +127,11 @@ func _pop(pos: Vector2, text: String, style: GodotxLabelUpStyle) -> void:
 		return
 	GodotxLabelUp.show(pos, text, style)
 
+## 떠 있는 플로팅 텍스트를 모두 지운다 (결과·보상 오버레이가 열릴 때 겹침 방지)
+func clear_pops() -> void:
+	if has_node("/root/GodotxLabelUp"):
+		GodotxLabelUp.clear_all()
+
 func pop_text(pos: Vector2, text: String, kind: String = "info") -> void:
 	var style: GodotxLabelUpStyle = _style_info
 	match kind:

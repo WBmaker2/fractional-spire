@@ -345,6 +345,8 @@ func request_play_card(hand_index: int) -> bool:
 		shield = new_shield.duplicate()
 		multiplier = 1
 		Feel.card_shield_cast(Vector2(640, 336), "방패 %s" % Frac.text_f(shield), before_mult > 1)
+		# 이전 힌트 문구가 남아 있지 않도록 지금 만든 방패 합계로 바꾼다
+		_set_feedback("방패 %s" % Frac.text_f(shield), COL_MINT)
 		if _magic_circle != null:
 			_magic_circle.pulse(0.8)
 		if _sodam != null:
@@ -500,9 +502,9 @@ func request_end_turn() -> bool:
 		if _sodam != null:
 			_sodam.react("cheer", 2.2)
 		Feel.victory(_camera, Vector2(640, 330))
+		_ending_turn = false
 		_refresh_all()
 		emit_signal("judgment_resolved", judgment)
-		_ending_turn = false
 		_handle_victory()
 		return true
 	if hearts <= 0:
@@ -510,9 +512,9 @@ func request_end_turn() -> bool:
 		if _enemy_view != null:
 			_enemy_view.react("defeat")
 		Feel.defeat(_camera)
+		_ending_turn = false
 		_refresh_all()
 		emit_signal("judgment_resolved", judgment)
-		_ending_turn = false
 		_handle_defeat()
 		return true
 
@@ -531,9 +533,11 @@ func request_end_turn() -> bool:
 		cycle_idx += 1
 	turn_number += 1
 	_start_player_turn(false)
+	# 버튼 활성 상태를 갱신하기 전에 턴 종료 처리가 끝났음을 표시한다
+	# (순서가 바뀌면 턴 종료·힌트·다시 도전 버튼이 비활성으로 남는다)
+	_ending_turn = false
 	_refresh_all()
 	emit_signal("judgment_resolved", judgment)
-	_ending_turn = false
 	if _pending_fail_hint:
 		_pending_fail_hint = false
 		request_hint(true, false)
@@ -654,6 +658,11 @@ func _handle_victory() -> void:
 	var res: Dictionary = RunState.on_floor_cleared(floor_num, hearts, turn_number, perfect_count, over_count, under_count, hints_used_battle, sum_keys_battle)
 	hearts = int(res.get("hearts", hearts))
 	_refresh_hud()
+	# 마지막 일격의 완벽 방어 연출을 잠깐 보여 준 뒤 플로팅 텍스트를 지우고 오버레이를 연다
+	await get_tree().create_timer(0.15 if SettingsData.reduced_motion else 0.62).timeout
+	if not is_inside_tree():
+		return
+	Feel.clear_pops()
 	if bool(res.get("final", false)):
 		_show_final_result_overlay(RunState.record_final_clear())
 	else:
@@ -666,6 +675,10 @@ func _handle_defeat() -> void:
 		return
 	var summary := _build_defeat_summary()
 	RunState.on_floor_failed(summary)
+	await get_tree().create_timer(0.15 if SettingsData.reduced_motion else 0.55).timeout
+	if not is_inside_tree():
+		return
+	Feel.clear_pops()
 	_show_defeat_overlay(summary)
 
 func _build_defeat_summary() -> Dictionary:
@@ -759,6 +772,7 @@ func _change_scene(path: String) -> void:
 		get_tree().change_scene_to_file(path)
 
 func _show_reward_overlay(res: Dictionary) -> void:
+	Feel.clear_pops()
 	Feel.sfx(&"reward", -4.0)
 	reward_offer.clear()
 	for id in (res.get("reward_offer", []) as Array):
@@ -816,6 +830,7 @@ func _on_reward_card_pressed(view: CardView) -> void:
 		_change_scene(SCENE_BATTLE)
 
 func _show_final_result_overlay(fin: Dictionary) -> void:
+	Feel.clear_pops()
 	var vline: Dictionary = await _get_dialogue("victory")
 	if not is_inside_tree():
 		return
@@ -870,6 +885,7 @@ func _show_final_result_overlay(fin: Dictionary) -> void:
 	Feel.wire_buttons(_overlay_box)
 
 func _show_defeat_overlay(summary: Dictionary) -> void:
+	Feel.clear_pops()
 	var dline: Dictionary = await _get_dialogue("defeat")
 	if not is_inside_tree():
 		return
@@ -1127,6 +1143,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _pause_open:
 		return
+	# 승리/패배 확정 후 오버레이가 열리기 전 짧은 연출 시간에는 입력을 무시한다
+	if outcome != "" and not _overlay.visible:
+		return
 	if key.keycode == KEY_R:
 		# 씬 전환으로 이 노드가 트리에서 빠질 수 있으므로 입력 소비를 먼저 표시한다
 		get_viewport().set_input_as_handled()
@@ -1278,8 +1297,10 @@ func _build_ui() -> void:
 	shield_box.add_child(_aura_label)
 
 	# 판정·힌트 피드백
-	_feedback_label = _make_label("", 23, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_feedback_label = _make_label("", 25, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_feedback_label.name = "Feedback"
+	_feedback_label.add_theme_color_override("font_outline_color", Color("0a0d1f"))
+	_feedback_label.add_theme_constant_override("outline_size", 6)
 	_feedback_label.anchor_left = 0.0
 	_feedback_label.anchor_right = 1.0
 	_feedback_label.offset_left = 268.0

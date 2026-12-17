@@ -2,7 +2,7 @@
 
 > 적의 공격 분수와 **정확히 같은 방패**를 만들어 "완벽 방어!"를 터뜨리는 **덱빌딩 로그라이크** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
 > **배포됨:** https://wbmaker2.github.io/fractional-spire/ (GitHub: https://github.com/WBmaker2/fractional-spire)
-> **현재 상태 (2026-12-17):** **Phase 0~6 완료 (사람 플레이테스트만 미실시).** 3개 층 연속 런·힌트·보상·재도전·세이브·도감, `feel.gd` 손맛 연출, 코드 벡터 카드·적 3종·소담·마법진·탑 배경, 합성 효과음·배경 음악, 셰이더 전환, 설정·접근성·Dialogue Manager 대사·크레딧까지 구현하고 **웹 빌드**를 만들었다: `build/web/` (index.pck **1.14 MB**, gzip 전체 **10.13 MB**). ego-browser에서 웹 빌드로 **처음 → 3개 층 → 보스 클리어(★★☆)** 를 실제 키보드·마우스로 재생 확인, 1280×720·1024×768(태블릿 가로)·세로 긴 창 레이아웃 확인. 자동 테스트 9개 스위트 525개 통과. 증거: [docs/final-evidence.md](docs/final-evidence.md) · 스크린샷: [docs/screenshots/](docs/screenshots/) · **남은 일: 학생 3~5명 플레이테스트**([docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md), 미실시)와 (선택) GitHub Pages 배포.
+> **현재 상태 (2026-12-17):** **Phase 0~6 완료 (사람 플레이테스트만 미실시).** 3개 층 연속 런·힌트·보상·재도전·세이브·도감, `feel.gd` 손맛 연출, 코드 벡터 카드·적 3종·소담·마법진·탑 배경, 합성 효과음·배경 음악, 셰이더 전환, 설정·접근성·Dialogue Manager 대사·크레딧까지 구현하고 **웹 빌드**를 만들었다: `build/web/` (index.pck **1.14 MB**, gzip 전체 **10.13 MB**). ego-browser에서 웹 빌드로 **처음 → 3개 층 → 보스 클리어(★★☆)** 를 실제 키보드·마우스로 재생 확인, 1280×720·1024×768(태블릿 가로)·세로 긴 창 레이아웃 확인. 자동 테스트 9개 스위트 525개 통과. 증거: [docs/final-evidence.md](docs/final-evidence.md) · 스크린샷: [docs/screenshots/](docs/screenshots/) · **AI 초등 5학년 페르소나 실사용자 테스트**([docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md))에서 마우스로 턴 종료·힌트 버튼이 눌리지 않던 문제 등을 찾아 수정·재배포. **남은 일: 실제 학생 3~5명 플레이테스트**(미실시).
 > **두 번째 구현 추천 앱** — 첫 번째(분수 젬 마스터, 등치분수 매치-3)는 `/Volumes/ External Drive 256G/Dev2/godot/fraction-gems/`에서 구현·배포 완료.
 
 ---
