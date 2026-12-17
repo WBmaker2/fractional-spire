@@ -1,5 +1,24 @@
 # 변경 이력 (CHANGELOG)
 
+## v0.8.0 — 2026-12-17 (Phase 6: 웹 빌드·QA·증거)
+
+### 추가
+- `export_presets.cfg`: Web 프리셋(스레드 없음, `export_path="build/web/index.html"`)
+- `tools/build_web.py`: 클린 런타임 복사, Dialogue Manager 에디터 부분 정리, Noto Sans KR 서브셋, Web 내보내기, `lang="ko"`·`.nojekyll`·라이선스, 크기 리포트
+- `tests/replay_record.gd`: 기본 시드 전체 런의 키 입력 순서 기록(QA 리플레이용)
+- `docs/final-evidence.md`, `docs/PLAYTEST_RESULTS.md`(사람 플레이테스트 미실시 명시), `docs/screenshots/` 12장(타이틀·1층 배너·1층·완벽 방어·보상·2층 배너·골렘·2층 보상·보스·각성·결과·태블릿)
+
+### 수정 (QA에서 발견)
+- `scripts/battle.gd`: `Camera2D`를 항상 뷰포트 중심에 두고 창 크기 변경 시 재중심화 → 4:3·세로 긴 창에서 화면 밀림/손패 잘림 해결. 오버레이 라벨 중복 `add_child` 제거
+- `scripts/enemy_view.gd`: 골렘·탑지기 몸통 변환을 행렬 합성으로 수정(왼쪽 위에 그려지던 문제)
+- `scripts/title.gd`: Enter 시작 시 입력 소비를 씬 전환보다 먼저 처리
+
+### 검증
+- 웹 빌드 크기: `index.pck` 1,166.7 KB(1.14 MB), 전체 gzip 10.13 MB (목표 달성)
+- ego-browser(로컬 서버)에서 처음 → 3개 층 → 보스 클리어(★★☆) 실제 키보드·마우스 재생, 1280×720·1024×768·948×884 확인
+- `bash tests/run_all.sh` → 9개 스위트 525개 통과
+- 사람 플레이테스트는 미실시(다음 단계)
+
 ## v0.7.0 — 2026-12-17 (Phase 5: 프레임·접근성·대화)
 
 ### 추가

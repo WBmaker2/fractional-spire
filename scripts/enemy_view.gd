@@ -210,17 +210,19 @@ func _draw() -> void:
 		if _appear_t < 1.0:
 			draw_arc(body_center, 80.0 + (1.0 - ap) * 60.0, 0.0, TAU, 48, Color(COL_MINT.r, COL_MINT.g, COL_MINT.b, ap * 0.5), 3.0, true)
 
-	draw_set_transform(body_center, 0.0, Vector2(body_scale, body_scale))
+	# 몸통 좌표계: 로컬 (0,0) = 몸통 중심, body_scale 배율
+	var parent_xf := Transform2D(Vector2(body_scale, 0.0), Vector2(0.0, body_scale), body_center)
+	draw_set_transform_matrix(parent_xf)
 	match enemy_id:
 		"slime":
 			_draw_slime(recoil_k, flash, alpha, reduced)
 		"golem":
-			_draw_golem(recoil_k, flash, alpha, reduced)
+			_draw_golem(parent_xf, recoil_k, flash, alpha, reduced)
 		"warden":
-			_draw_warden(recoil_k, flash, alpha, reduced, df)
+			_draw_warden(parent_xf, recoil_k, flash, alpha, reduced, df)
 		_:
 			draw_circle(Vector2.ZERO, 62.0, Color(0.5, 0.55, 0.85, alpha).lightened(flash))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	# ── 이름 ──
 	draw_string(font, Vector2(0, 246.0), enemy_name, HORIZONTAL_ALIGNMENT_CENTER, w, 22, COL_CREAM)
@@ -304,13 +306,13 @@ func _shifted(pts: PackedVector2Array, offset: Vector2) -> PackedVector2Array:
 		out.append(p + offset)
 	return out
 
-func _draw_golem(recoil_k: float, flash: float, alpha: float, reduced: bool) -> void:
+func _draw_golem(parent_xf: Transform2D, recoil_k: float, flash: float, alpha: float, reduced: bool) -> void:
 	var sway: float = 0.0
 	var rot: float = 0.0
 	if not reduced:
 		sway = sin(_t * 1.5) * 2.5
 		rot = sin(_t * 34.0) * 0.035 * recoil_k
-	draw_set_transform(Vector2(0, sway * 0.4), rot, Vector2.ONE)
+	draw_set_transform_matrix(parent_xf * Transform2D(rot, Vector2(0.0, sway * 0.4)))
 	var rock := Color("46618f").lightened(flash)
 	var rock_dark := Color("2c3f66").lightened(flash)
 	var facet := Color("7a9bd8").lightened(flash)
@@ -357,9 +359,9 @@ func _draw_golem(recoil_k: float, flash: float, alpha: float, reduced: bool) -> 
 		var py: float = 6.0 + depth * 26.0 - 10.0
 		var size: float = 10.0 + 5.0 * (0.5 + 0.5 * depth)
 		draw_colored_polygon(_diamond(Vector2(px, py), size), Color(0.62, 0.84, 1.0, (0.55 + 0.35 * (0.5 + 0.5 * depth)) * alpha))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_set_transform_matrix(parent_xf)
 
-func _draw_warden(recoil_k: float, flash: float, alpha: float, reduced: bool, df: float) -> void:
+func _draw_warden(parent_xf: Transform2D, recoil_k: float, flash: float, alpha: float, reduced: bool, df: float) -> void:
 	var hover: float = 0.0
 	if not reduced:
 		hover = sin(_t * 1.8) * 4.0
@@ -367,8 +369,9 @@ func _draw_warden(recoil_k: float, flash: float, alpha: float, reduced: bool, df
 	if not reduced and recoil_k > 0.0:
 		wob = sin(_t * 30.0) * 0.03 * recoil_k
 	# 탑지기는 키가 커서(왕관 포함) 화면 위로 잘리지 않게 아래로 살짝 내려 그린다
-	var s_warden: float = 0.94
-	draw_set_transform(Vector2(0, 30.0 + hover * 0.3), wob, Vector2(s_warden, s_warden))
+	var s_warden: float = 0.9
+	var warden_local := Transform2D(wob, Vector2(0.0, 34.0 + hover * 0.3)) * Transform2D(Vector2(s_warden, 0.0), Vector2(0.0, s_warden), Vector2.ZERO)
+	draw_set_transform_matrix(parent_xf * warden_local)
 	var main_col: Color = Color("9b7be8") if not awakened else Color("ff8fa8")
 	var dark_col: Color = Color("2e2557") if not awakened else Color("47203f")
 	var mid_col: Color = Color("3d3175") if not awakened else Color("6a2f58")
@@ -440,7 +443,7 @@ func _draw_warden(recoil_k: float, flash: float, alpha: float, reduced: bool, df
 			var ang: float = phase + float(i) * TAU / float(cnt)
 			var p := Vector2(cos(ang) * 96.0, -30.0 + sin(ang) * 22.0)
 			draw_colored_polygon(_diamond(p, 9.0), Color(COL_ROSE.r, COL_ROSE.g, COL_ROSE.b, 0.75 * alpha))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_set_transform_matrix(parent_xf)
 
 func _draw_dashed_ellipse(center: Vector2, rx: float, ry: float, color: Color, alpha: float, reduced: bool, dir_sign: float) -> void:
 	var dashes := 14

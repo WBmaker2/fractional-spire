@@ -12,6 +12,10 @@ var tower_db: TowerDB
 var rng := RandomNumberGenerator.new()
 var seed_base: int = 0
 var policy: String = "exact"
+# 리플레이 기록(선택): 켜면 키 입력 순서와 보상 선택 인덱스를 남긴다
+var record_actions: bool = false
+var action_log: Array = []          # [{"floor": 1, "keys": ["1","e",...], "reward_index": 1}, ...]
+var _reward_offer_ids: Array[String] = []
 
 var deck: Array[String] = []
 var hearts: int = 5
@@ -64,6 +68,9 @@ func start_run(p_seed: int) -> void:
 	deck = card_db.starter_ids()
 	hearts = tower_db.starting_hearts()
 	floor_num = 1
+	action_log = []
+	if record_actions:
+		action_log.append({"floor": 1, "keys": [], "reward_index": -1})
 	_begin_floor()
 
 func _begin_floor() -> void:
@@ -129,7 +136,13 @@ func _hand_data() -> Array:
 		out.append(card_db.get_card(cid))
 	return out
 
+func _log_key(key: String) -> void:
+	if record_actions and not action_log.is_empty():
+		(action_log[action_log.size() - 1]["keys"] as Array).append(key)
+
 func _play_card_at(index: int) -> void:
+	if record_actions:
+		_log_key("0" if index == 9 else str(index + 1))
 	var cid: String = hand[index]
 	var cdata: Dictionary = card_db.get_card(cid)
 	var state: Dictionary = {"shield": shield, "multiplier": multiplier, "energy": energy, "draw_pending": 0}
@@ -251,18 +264,27 @@ func _add_reward() -> void:
 		pool.append(card_db.get_card(id))
 	var wkey: String = "floor1" if floor_num == 1 else "floor2"
 	var offer: Array[String] = BattleRules.draw_reward_cards(pool, card_db.weights_for(wkey), rng2, tower_db.reward_count())
+	_reward_offer_ids = offer.duplicate()
 	var best_id: String = offer[0]
+	var best_index := 0
 	var best_rank := 999
-	for cid in offer:
+	for i in range(offer.size()):
+		var cid: String = offer[i]
 		var r: int = PRIORITY_REWARDS.find(cid)
 		if r < 0:
 			r = 999
 		if r < best_rank:
 			best_rank = r
 			best_id = cid
+			best_index = i
 	deck.append(best_id)
+	if record_actions and not action_log.is_empty():
+		(action_log[action_log.size() - 1] as Dictionary)["reward_index"] = best_index
+		(action_log[action_log.size() - 1] as Dictionary)["reward_offer"] = offer.duplicate()
+		(action_log[action_log.size() - 1] as Dictionary)["deck_after"] = deck.duplicate()
 
 func _end_turn() -> void:
+	_log_key("e")
 	var defense: Dictionary = BattleRules.resolve_defense(shield, intent)
 	var result: String = str(defense.get("result", "under"))
 	if result == "perfect":
@@ -287,6 +309,8 @@ func _end_turn() -> void:
 		hearts = mini(max_hearts, hearts + tower_db.heal_after_floor())
 		_add_reward()
 		floor_num += 1
+		if record_actions:
+			action_log.append({"floor": floor_num, "keys": [], "reward_index": -1})
 		_begin_floor()
 		return
 	if hearts <= 0:

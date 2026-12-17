@@ -1169,6 +1169,11 @@ func _unhandled_input(event: InputEvent) -> void:
 # UI 구성
 # ============================================================================
 
+func _center_camera() -> void:
+	if _camera != null and is_inside_tree():
+		_camera.position = get_viewport_rect().size * 0.5
+		_camera.offset = Vector2.ZERO
+
 func _panel_style(bg: Color = COL_PANEL, border: Color = COL_PANEL_BORDER, width: int = 2, radius: int = 16, margin: int = 12) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -1190,12 +1195,14 @@ func _make_label(text: String, font_size: int, color: Color, align: int = HORIZO
 	return l
 
 func _build_ui() -> void:
-	# 카메라 (Juice 화면 흔들림용 — 기준 1280×720 가운데)
+	# 카메라 (Juice 화면 흔들림용 — 항상 현재 뷰포트 한가운데에 두어 화면을 이동시키지 않는다)
 	_camera = Camera2D.new()
 	_camera.name = "ShakeCamera"
-	_camera.position = Vector2(640, 360)
+	_camera.position = get_viewport_rect().size * 0.5
 	add_child(_camera)
 	_camera.make_current()
+	if not get_viewport().size_changed.is_connected(_center_camera):
+		get_viewport().size_changed.connect(_center_camera)
 
 	# 밤의 균형의 탑 배경 (코드 드로잉)
 	_backdrop = BattleBackdrop.new()
