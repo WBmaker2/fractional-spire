@@ -102,6 +102,9 @@ cd build/web && python3 -m http.server 8765 --bind 127.0.0.1
 | [asset-guide.md](docs/asset-guide.md) | 에셋 20여 종의 역할·설치·사용법·라이선스·크레딧 문구(CC BY 4.0 포함) | 에셋을 붙일 때마다 |
 | [implementation-plan.md](docs/implementation-plan.md) | **단계별 수업 교재.** Phase 0~6, Step별 할 일·확인·게이트, 새 세션 프롬프트, 막히는 지점, 진행 현황 | 매 세션 시작 |
 | [playtest-script.md](docs/playtest-script.md) | Phase 6 플레이테스트 관찰표·질문·6가지 테스트 증거표 | Phase 6 |
+| [PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md) | AI 초등 5학년 페르소나 테스트 결과·발견 문제와 수정(실제 학생 테스트는 미실시 명시) | 테스트 후 |
+| [final-evidence.md](docs/final-evidence.md) | 웹 빌드 크기·브라우저 전체 런 QA·수정한 버그·6가지 테스트 증거 상태 | 최종 확인 |
+| [improvement-roadmap.md](docs/improvement-roadmap.md) | 남은 개선 후보 해결안·0~3순위 로드맵·발전 방향·성공 지표 | 다음 작업 계획 |
 | [UPDATELOG.md](docs/UPDATELOG.md) | 이 프로젝트의 업데이트 내역 | 변경할 때마다 |
 
 참고 문서(프로젝트 밖):
