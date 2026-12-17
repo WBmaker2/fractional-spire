@@ -18,7 +18,7 @@ python3 tools/build_web.py
 
 | 파일 | 크기 | gzip |
 | --- | ---: | ---: |
-| `index.pck` | **1,166.7 KB (1.14 MB)** — 목표 3 MB 이하 ✓ | 0.98 MB |
+| `index.pck` | **1,170.1 KB (1.14 MB)** — 목표 3 MB 이하 ✓ (사용자 테스트 수정 반영 최종 빌드, 배포본과 SHA-256 일치) | 0.99 MB |
 | `index.wasm` | 31,262.1 KB | 9.08 MB |
 | `index.js` | 276.2 KB | 0.07 MB |
 | `index.html` 외 아이콘·워클릿·라이선스 | ~66 KB | — |
@@ -110,4 +110,4 @@ bash tests/run_all.sh
 - **사람 플레이테스트(필수 잔여):** [playtest-script.md](playtest-script.md)로 학생 3~5명을 관찰·기록해 [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md)를 채운다. 특히 (a) 첫 과잉 방어 설명 이해도, (b) 힌트 문구 `1/2 + 1/3 = 5/6`의 도움 정도, (c) 보스 2페 대분수 3종 첫 시도 성공 수, (d) 6장 드로우 난이도.
 - **터치 하드웨어:** Godot 웹은 터치를 마우스로 에뮬레이트하므로 탭 경로(카드·보상 클릭)는 검증했으나, 실제 태블릿 가로에서 탭 정확도·카드 폭·44px 버튼 체감은 실기 확인 필요.
 - **웹 오디오:** 첫 입력 후 배경 음악·효과음 재생(브라우저 자동재생 정책 대응)을 코드로 넣었고 로그 오류는 없었으나, 실제 소리 크기·겹침은 브라우저에서 귀로 확인 필요.
-- **배포 완료:** GitHub 공개 저장소 https://github.com/WBmaker2/fractional-spire (`main` 소스, `gh-pages` 웹 빌드) · GitHub Pages **https://wbmaker2.github.io/fractional-spire/** — HTTP 200, `index.pck` 1.14 MB 정상 제공, ego-browser로 타이틀 → 시작 → 1층 완벽 방어(`1`, `E`) 재확인.
+- **배포 완료:** GitHub 공개 저장소 https://github.com/WBmaker2/fractional-spire (`main` 소스, `gh-pages` 웹 빌드) · GitHub Pages **https://wbmaker2.github.io/fractional-spire/** — HTTP 200, `index.pck` 1.14 MB(배포본 SHA-256 = 로컬 빌드) 정상 제공. ego-browser로 타이틀 → 시작 → 1층 완벽 방어와 AI 초등 페르소나 테스트(마우스 전용 1·2층 진행, 패배→재도전, 고정 시드 전체 런) 확인.
